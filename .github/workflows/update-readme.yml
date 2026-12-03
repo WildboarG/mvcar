@@ -1,0 +1,38 @@
+name: Auto Update Deploy Button for Forks
+
+on:
+  # 当推送到 main/master 分支时触发（Fork 后第一次修改或推送代码时自动执行）
+  push:
+    branches:
+      - main
+      - master
+  # 也支持在 GitHub 网页端 Actions 标签页手动一键点击触发
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+    if: github.repository != 'WildboarG/mvcar'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Replace upstream repo path with fork repo path
+        run: |
+          if [ -f README.md ]; then
+            sed -i "s|WildboarG/mvcar|${{ github.repository }}|g" README.md
+          fi
+
+      - name: Commit and push updated README.md
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          if ! git diff --quiet README.md; then
+            git add README.md
+            git commit -m "chore: update Cloudflare deploy button URL for fork"
+            git push
+          fi
