@@ -1,7 +1,6 @@
 name = "smart-move-car"
 main = "src/index.js"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-12-01"
 
-# 一键部署或本地部署时自动声明 KV 绑定
 [[kv_namespaces]]
 binding = "RATE_LIMIT_KV"

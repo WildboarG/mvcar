@@ -1,12 +1,10 @@
 name: Auto Update Deploy Button for Forks
 
 on:
-  # 当推送到 main/master 分支时触发（Fork 后第一次修改或推送代码时自动执行）
   push:
     branches:
       - main
       - master
-  # 也支持在 GitHub 网页端 Actions 标签页手动一键点击触发
   workflow_dispatch:
 
 permissions:

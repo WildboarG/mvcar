@@ -1,54 +1,86 @@
-/**
- * Smart Move-Car · 智能扫码挪车与实时位置追踪 (高德定制暗黑科技 + 卫星切换 + 流光轨迹版)
- */
-
 export default {
   async fetch(request, env) {
+    if (request.cf?.country !== 'CN') {
+      return new Response('仅允许中国大陆地区访问', {
+        status: 403,
+        headers: { 'Content-Type': 'text/plain; charset=UTF-8' },
+      });
+    }
+
     const url = new URL(request.url);
 
-    // 1. 触发挪车通知接口
     if (request.method === 'POST' && url.pathname === '/api/notify') {
       return handleNotify(request, env);
     }
 
-    // 2. 扫码人获取到精准GPS后补充上报坐标
+    if (request.method === 'GET' && url.pathname === '/api/contact-phone') {
+      return handleContactPhone(request, env);
+    }
+
     if (request.method === 'POST' && url.pathname === '/api/report-caller-loc') {
       return handleReportCallerLoc(request, env);
     }
 
-    // 3. 获取车主实时位置接口
     if (request.method === 'GET' && url.pathname === '/api/location') {
       return handleLocation(request, env);
     }
 
-    // 4. 管理员状态与最近一次呼叫记录查询
     if (url.pathname === '/api/admin/status') {
       return handleAdminStatus(request, env);
     }
 
-    // 5. 通过 Bark 通知里的短效阅后即焚票据免密进入后台
     if (request.method === 'POST' && url.pathname === '/api/admin/ticket-login') {
       return handleAdminTicketLogin(request, env);
     }
 
-    // 6. 管理员总开关切换接口
     if (request.method === 'POST' && url.pathname === '/api/admin/toggle') {
       return handleAdminToggle(request, env);
     }
 
-    // 7. 默认返回前端页面
     const isPaused = env.RATE_LIMIT_KV ? (await env.RATE_LIMIT_KV.get('system:paused')) === '1' : false;
     const hasTraccar = Boolean(env.TRACCAR_URL && env.TRACCAR_URL.trim());
     const carPlate = (env.CAR_PLATE || '').trim().slice(0, 16);
+    const hasPhone = Boolean(env.OWNER_PHONE && env.OWNER_PHONE.trim());
 
     return new Response(
-      renderHTML(isPaused, env.TURNSTILE_SITE_KEY || '', hasTraccar, carPlate),
+      renderHTML(isPaused, env.TURNSTILE_SITE_KEY || '', hasTraccar, carPlate, hasPhone),
       {
         headers: { 'Content-Type': 'text/html; charset=UTF-8' },
       }
     );
   },
 };
+
+async function handleContactPhone(request, env) {
+  const phone = (env.OWNER_PHONE || '').replace(/[^\d+]/g, '');
+  if (!/^\+?\d{5,20}$/.test(phone)) {
+    return jsonResponse({ ok: false, error: '车主尚未配置有效的联系电话' }, 404);
+  }
+
+  const isPaused = env.RATE_LIMIT_KV
+    ? (await env.RATE_LIMIT_KV.get('system:paused')) === '1'
+    : false;
+  const url = new URL(request.url);
+  const token = url.searchParams.get('token');
+  const exp = Number(url.searchParams.get('exp'));
+
+  if (!isPaused) {
+    if (!token || !exp || Date.now() > exp) {
+      return jsonResponse({ ok: false, error: '请先成功发送挪车通知' }, 403);
+    }
+    const expectedToken = await signToken(exp, env.SIGN_SECRET);
+    if (token !== expectedToken) {
+      return jsonResponse({ ok: false, error: '无效的访问凭证' }, 403);
+    }
+  }
+
+  return new Response(JSON.stringify({ ok: true, phone: `tel:${phone}` }), {
+    headers: {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/json; charset=UTF-8',
+    },
+  });
+}
 
 function escapeHtmlServer(str) {
   return String(str || '')
@@ -88,7 +120,6 @@ async function verifyTurnstile(token, clientIP, env) {
   }
 }
 
-// 服务端 WGS-84 转 GCJ-02（生成国内 Apple 地图步行导航链接）
 function serverWgs84ToGcj02(lng, lat) {
   const a = 6378245.0, ee = 0.00669342162296594323;
   if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lat, lng];
@@ -436,8 +467,7 @@ function jsonResponse(data, status = 200) {
   });
 }
 
-// 前端单页应用 (高德定制赛博深蓝暗黑 + 卫星图切换 + 流光轨迹版)
-function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
+function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
   const safePlate = escapeHtmlServer(carPlate);
   const pureLen = carPlate.replace(/[·\-\s]/g, '').length;
   const plateClass = pureLen >= 8 ? 'plate-badge ev-green' : 'plate-badge';
@@ -489,7 +519,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         --accent-glow: rgba(10, 132, 255, 0.35);
         --metric-bg: rgba(10, 132, 255, 0.12);
         --divider: rgba(255, 255, 255, 0.08);
-        /* 定制赛博深蓝科技感滤镜：告别发灰反色，路网呈现深邃冷蓝质感 */
         --map-filter: invert(94%) hue-rotate(192deg) saturate(130%) brightness(90%) contrast(116%);
         --map-canvas-bg: #0b111e;
       }
@@ -765,7 +794,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       padding: 9px 12px; border-radius: 12px; margin-bottom: 12px; line-height: 1.45;
     }
 
-    /* 高德定制科技地图容器 */
     .map-frame {
       position: relative; width: 100%; height: 295px;
       border-radius: 18px; overflow: hidden;
@@ -774,12 +802,10 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.16);
     }
     #map { width: 100%; height: 100%; z-index: 1; background: var(--map-canvas-bg); }
-    /* 标准矢量图应用赛博冷蓝滤镜；卫星图模式下自动移除滤镜保持真实航拍 */
     #map.vector-mode .leaflet-tile-pane { filter: var(--map-filter); }
     #map.satellite-mode .leaflet-tile-pane { filter: contrast(106%) saturate(110%); }
     .leaflet-control-attribution { display: none !important; }
 
-    /* 右上角 标准/卫星图 切换毛玻璃按钮 */
     .map-layer-toggle {
       position: absolute; top: 10px; right: 10px; z-index: 500;
       padding: 6px 11px; border-radius: 10px;
@@ -794,7 +820,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     }
     .map-layer-toggle:active { transform: scale(0.94); }
 
-    /* 动态流光轨迹连线 */
     .cyber-route-line {
       stroke-dasharray: 8, 8;
       animation: routeFlow 1.2s linear infinite;
@@ -804,7 +829,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       to { stroke-dashoffset: -16; }
     }
 
-    /* 连线中点悬浮 HUD 距离徽章 */
     .route-hud-badge {
       display: inline-flex; align-items: center; justify-content: center;
       padding: 4px 10px; border-radius: 999px;
@@ -935,14 +959,19 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
       <div id="pausedBox" class="paused-box">
         🔕 <b>车主当前已开启免打扰模式</b><br/>
-        车辆当前处于安全停放状态或暂不接收呼叫，感谢您的理解与配合。
+        车辆当前暂不接收呼叫。如有紧急情况，可拨打车主电话。
       </div>
+
+      <button class="primary-btn" id="contactPhoneBtn" onclick="callOwner()" style="display:none;">
+        📞 拨打车主电话
+      </button>
 
       <div id="callerArea">
         <div class="quick-tags">
           <span class="tag-chip" onclick="fillNote('挡住出口了，麻烦挪一下')">挡住出口了</span>
           <span class="tag-chip" onclick="fillNote('我要出车，请尽快过来')">我要出车</span>
-          <span class="tag-chip" onclick="fillNote('车位被占，请帮忙让一下')">车位被占</span>
+          <span class="tag-chip" onclick="fillNote('车位被占，请让一下')">车位被占</span>
+           <span class="tag-chip" onclick="fillNote('帽子叔叔来贴条了，快来挪车！！')">交警贴条</span>
         </div>
 
         <div class="input-wrap">
@@ -996,6 +1025,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
   <script>
     const SITE_KEY = '${siteKey}';
     const HAS_TRACCAR = ${hasTraccar ? 'true' : 'false'};
+    const HAS_PHONE = ${hasPhone ? 'true' : 'false'};
     let cfWidgetId = null;
     let cfToken = '';
 
@@ -1021,6 +1051,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     }
 
     let systemPaused = ${initialPaused ? 'true' : 'false'};
+    let notifySucceeded = false;
     let savedAdminKey = localStorage.getItem('car_admin_key') || '';
     let secretTapCount = 0;
     let secretTapTimer = null;
@@ -1034,7 +1065,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     let cooldownTimer = null;
     let geoWatchId = null;
 
-    // 地图与动态流光对象
     let map = null;
     let vectorLayer = null;
     let satelliteLayer = null;
@@ -1043,9 +1073,9 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     let ownerMarker = null;
     let connectLine = null;
     let midHudMarker = null;
-    let userCoords = null;     // GCJ-02 [lat, lng] 用于高德底图
-    let rawUserWgs84 = null;   // WGS-84 { lat, lng }
-    let ownerCoords = null;    // GCJ-02 [lat, lng] 用于高德底图
+    let userCoords = null;
+    let rawUserWgs84 = null;
+    let ownerCoords = null;
 
     function escapeHtml(str) {
       return String(str)
@@ -1061,6 +1091,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       const pillText = document.getElementById('pillText');
       const callerArea = document.getElementById('callerArea');
       const pausedBox = document.getElementById('pausedBox');
+      const phoneButton = document.getElementById('contactPhoneBtn');
       const sw = document.getElementById('notifyEnableSwitch');
       const swLabel = document.getElementById('adminSwitchLabel');
 
@@ -1069,6 +1100,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         pillText.textContent = '车主已开启免打扰';
         callerArea.style.display = 'none';
         pausedBox.style.display = 'block';
+        phoneButton.style.display = HAS_PHONE ? 'flex' : 'none';
         sw.checked = false;
         swLabel.textContent = '呼叫通道：已关闭（防骚扰中）';
       } else {
@@ -1076,12 +1108,33 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         pillText.textContent = '实时直连车主终端';
         callerArea.style.display = 'block';
         pausedBox.style.display = 'none';
+        phoneButton.style.display = HAS_PHONE && notifySucceeded ? 'flex' : 'none';
         sw.checked = true;
         swLabel.textContent = '呼叫通道：已开启（正常接收）';
       }
     }
 
     applySystemState(systemPaused);
+
+    async function callOwner() {
+      const params = new URLSearchParams();
+      if (authToken && expireTime) {
+        params.set('token', authToken);
+        params.set('exp', String(expireTime));
+      }
+
+      try {
+        const res = await fetch(\`/api/contact-phone?\${params.toString()}\`);
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          alert(data.error || '暂时无法联系车主');
+          return;
+        }
+        window.location.href = data.phone;
+      } catch (e) {
+        alert('获取车主电话失败，请检查网络后重试');
+      }
+    }
 
     function renderLastCall(lastCall) {
       const agoEl = document.getElementById('lastCallAgo');
@@ -1240,7 +1293,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       input.focus();
     }
 
-    // WGS-84 转 GCJ-02（高德坐标系精准纠偏）
     function wgs84ToGcj02(lng, lat) {
       const a = 6378245.0, ee = 0.00669342162296594323;
       if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lat, lng];
@@ -1461,6 +1513,8 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
           authToken = data.token;
           expireTime = data.exp;
           currentCallId = data.callId || '';
+          notifySucceeded = true;
+          applySystemState(systemPaused);
           syncCallerLocationToServer();
           startTracking();
         } else {
@@ -1483,13 +1537,11 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       if (map || !HAS_TRACCAR) return;
       map = L.map('map', { zoomControl: false }).setView([39.9042, 116.4074], 15);
 
-      // 高德标准矢量底图（style=7 精简路网，搭配定制冷蓝暗黑滤镜质感更高级）
       vectorLayer = L.tileLayer(
         'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
         { subdomains: ['1', '2', '3', '4'], maxZoom: 18 }
       );
 
-      // 高德高清卫星影像图
       satelliteLayer = L.tileLayer(
         'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
         { subdomains: ['1', '2', '3', '4'], maxZoom: 18 }
@@ -1498,7 +1550,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       vectorLayer.addTo(map);
     }
 
-    // 切换标准路网 / 卫星实景图层
     function toggleMapLayer() {
       if (!map || !vectorLayer || !satelliteLayer) return;
       isSatellite = !isSatellite;
@@ -1582,7 +1633,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         const distLabel = dist >= 1000 ? (dist / 1000).toFixed(2) + ' km' : dist + ' m';
         document.getElementById('distanceText').textContent = distLabel;
 
-        // 绘制或更新两点之间的动态流光轨迹线
         const linePoints = [ownerCoords, userCoords];
         if (!connectLine) {
           connectLine = L.polyline(linePoints, {
@@ -1595,7 +1645,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
           connectLine.setLatLngs(linePoints);
         }
 
-        // 在连线中点显示毛玻璃距离 HUD 悬浮徽章
         const midLat = (userCoords[0] + ownerCoords[0]) / 2;
         const midLng = (userCoords[1] + ownerCoords[1]) / 2;
         const hudIcon = L.divIcon({
