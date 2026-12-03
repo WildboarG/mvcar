@@ -1,5 +1,5 @@
 /**
- * Smart Move-Car · 智能扫码挪车与实时位置追踪 (MapLibre GL 3D 科技版 · 零地图Key)
+ * Smart Move-Car · 智能扫码挪车与实时位置追踪 (高德定制暗黑科技 + 卫星切换 + 流光轨迹版)
  */
 
 export default {
@@ -88,7 +88,7 @@ async function verifyTurnstile(token, clientIP, env) {
   }
 }
 
-// 服务端 WGS-84 转 GCJ-02（仅用于生成国内 Apple 地图步行导航链接）
+// 服务端 WGS-84 转 GCJ-02（生成国内 Apple 地图步行导航链接）
 function serverWgs84ToGcj02(lng, lat) {
   const a = 6378245.0, ee = 0.00669342162296594323;
   if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lat, lng];
@@ -436,7 +436,7 @@ function jsonResponse(data, status = 200) {
   });
 }
 
-// 前端单页应用 (MapLibre GL JS 3D 矢量引擎)
+// 前端单页应用 (高德定制赛博深蓝暗黑 + 卫星图切换 + 流光轨迹版)
 function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
   const safePlate = escapeHtmlServer(carPlate);
   const pureLen = carPlate.replace(/[·\-\s]/g, '').length;
@@ -453,7 +453,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>${safePlate ? safePlate + ' · ' : ''}临时停靠 · 车辆呼叫</title>
-  ${hasTraccar ? '<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" /><script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>' : ''}
+  ${hasTraccar ? '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>' : ''}
   ${siteKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : ''}
   <style>
     :root {
@@ -470,6 +470,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       --accent-glow: rgba(0, 113, 227, 0.28);
       --metric-bg: rgba(0, 113, 227, 0.06);
       --divider: rgba(0, 0, 0, 0.06);
+      --map-filter: contrast(103%) saturate(108%);
       --map-canvas-bg: #eef0f3;
     }
 
@@ -488,7 +489,9 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         --accent-glow: rgba(10, 132, 255, 0.35);
         --metric-bg: rgba(10, 132, 255, 0.12);
         --divider: rgba(255, 255, 255, 0.08);
-        --map-canvas-bg: #0a0c10;
+        /* 定制赛博深蓝科技感滤镜：告别发灰反色，路网呈现深邃冷蓝质感 */
+        --map-filter: invert(94%) hue-rotate(192deg) saturate(135%) brightness(92%) contrast(106%);
+        --map-canvas-bg: #0b111e;
       }
     }
 
@@ -762,34 +765,44 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       padding: 9px 12px; border-radius: 12px; margin-bottom: 12px; line-height: 1.45;
     }
 
-    /* MapLibre GL 3D 科技视窗 */
+    /* 高德定制科技地图容器 */
     .map-frame {
-      position: relative; width: 100%; height: 300px;
+      position: relative; width: 100%; height: 295px;
       border-radius: 18px; overflow: hidden;
       background: var(--map-canvas-bg);
       border: 0.5px solid var(--divider);
-      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.18);
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.16);
     }
-    #map { width: 100%; height: 100%; }
-    .maplibregl-ctrl-bottom-left,
-    .maplibregl-ctrl-bottom-right,
-    .maplibregl-ctrl-attrib { display: none !important; }
+    #map { width: 100%; height: 100%; z-index: 1; background: var(--map-canvas-bg); }
+    /* 标准矢量图应用赛博冷蓝滤镜；卫星图模式下自动移除滤镜保持真实航拍 */
+    #map.vector-mode .leaflet-tile-pane { filter: var(--map-filter); }
+    #map.satellite-mode .leaflet-tile-pane { filter: contrast(106%) saturate(110%); }
+    .leaflet-control-attribution { display: none !important; }
 
-    /* 3D / 2D 视角切换毛玻璃悬浮按钮 */
-    .map-view-toggle {
-      position: absolute; top: 10px; right: 10px; z-index: 5;
-      padding: 5px 10px; border-radius: 10px;
-      background: rgba(20, 24, 34, 0.72);
+    /* 右上角 标准/卫星图 切换毛玻璃按钮 */
+    .map-layer-toggle {
+      position: absolute; top: 10px; right: 10px; z-index: 500;
+      padding: 6px 11px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
       backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      border: 0.5px solid rgba(255, 255, 255, 0.2);
+      border: 0.5px solid rgba(255, 255, 255, 0.22);
       color: #f5f5f7;
-      font-family: "SF Mono", ui-monospace, Menlo, monospace;
-      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em;
       cursor: pointer; user-select: none;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
-      transition: transform 0.15s ease;
+      transition: transform 0.15s ease, background 0.2s ease;
     }
-    .map-view-toggle:active { transform: scale(0.94); }
+    .map-layer-toggle:active { transform: scale(0.94); }
+
+    /* 动态流光轨迹连线 */
+    .cyber-route-line {
+      stroke-dasharray: 8, 8;
+      animation: routeFlow 1.2s linear infinite;
+      filter: drop-shadow(0 0 5px rgba(10, 132, 255, 0.75));
+    }
+    @keyframes routeFlow {
+      to { stroke-dashoffset: -16; }
+    }
 
     /* 连线中点悬浮 HUD 距离徽章 */
     .route-hud-badge {
@@ -802,7 +815,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       font-family: "SF Mono", ui-monospace, Menlo, monospace;
       font-size: 11px; font-weight: 700; white-space: nowrap;
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
-      pointer-events: none;
+      transform: translate(-50%, -50%);
     }
 
     .legend-bar {
@@ -964,8 +977,8 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
       <div id="mapContainerWrap">
         <div class="map-frame">
-          <button type="button" class="map-view-toggle" id="viewPitchBtn" onclick="toggleMapPitch()">3D 视角</button>
-          <div id="map"></div>
+          <button type="button" class="map-layer-toggle" id="layerToggleBtn" onclick="toggleMapLayer()">🛰️ 卫星实景</button>
+          <div id="map" class="vector-mode"></div>
         </div>
 
         <div class="legend-bar">
@@ -1021,16 +1034,18 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     let cooldownTimer = null;
     let geoWatchId = null;
 
-    // MapLibre GL 3D 地图状态对象
+    // 地图与动态流光对象
     let map = null;
-    let mapStyleLoaded = false;
-    let is3DPitch = true;
+    let vectorLayer = null;
+    let satelliteLayer = null;
+    let isSatellite = false;
     let userMarker = null;
     let ownerMarker = null;
+    let connectLine = null;
     let midHudMarker = null;
-    let userCoords = null;     // [lat, lng] (WGS-84)
-    let rawUserWgs84 = null;   // { lat, lng }
-    let ownerCoords = null;    // [lat, lng] (WGS-84)
+    let userCoords = null;     // GCJ-02 [lat, lng] 用于高德底图
+    let rawUserWgs84 = null;   // WGS-84 { lat, lng }
+    let ownerCoords = null;    // GCJ-02 [lat, lng] 用于高德底图
 
     function escapeHtml(str) {
       return String(str)
@@ -1225,7 +1240,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       input.focus();
     }
 
-    // WGS-84 转 GCJ-02（仅用于生成国内 Apple 地图跳转坐标）
+    // WGS-84 转 GCJ-02（高德坐标系精准纠偏）
     function wgs84ToGcj02(lng, lat) {
       const a = 6378245.0, ee = 0.00669342162296594323;
       if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lat, lng];
@@ -1277,11 +1292,13 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       return '车主位置：较早前更新';
     }
 
-    function createRadarElement(type) {
-      const el = document.createElement('div');
-      el.className = \`radar-marker radar-\${type}\`;
-      el.innerHTML = '<div class="radar-wave"></div><div class="radar-core"></div>';
-      return el;
+    function createRadarIcon(type) {
+      return L.divIcon({
+        className: '',
+        html: \`<div class="radar-marker radar-\${type}"><div class="radar-wave"></div><div class="radar-core"></div></div>\`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
+      });
     }
 
     function syncCallerLocationToServer() {
@@ -1317,7 +1334,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
       const onSuccess = (pos) => {
         rawUserWgs84 = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        userCoords = [pos.coords.latitude, pos.coords.longitude];
+        userCoords = wgs84ToGcj02(pos.coords.longitude, pos.coords.latitude);
         warnEl.style.display = 'none';
         if (HAS_TRACCAR) {
           refreshMapMarkersAndView();
@@ -1368,7 +1385,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
           (pos) => {
             clearTimeout(timer);
             rawUserWgs84 = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            userCoords = [pos.coords.latitude, pos.coords.longitude];
+            userCoords = wgs84ToGcj02(pos.coords.longitude, pos.coords.latitude);
             resolve(rawUserWgs84);
           },
           () => {
@@ -1436,7 +1453,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
         if (data.ok) {
           statusBox.innerHTML = HAS_TRACCAR
-            ? '<span>✓</span><span>通知已成功送达车主终端，已为您解锁 10 分钟 3D 实时位置追踪。</span>'
+            ? '<span>✓</span><span>通知已成功送达车主终端，已为您解锁 10 分钟实时位置追踪。</span>'
             : '<span>✓</span><span>通知已成功送达车主终端，车主正在赶来，请稍候。</span>';
           statusBox.className = 'status success';
           startButtonCooldown(60);
@@ -1462,90 +1479,41 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       }
     }
 
-    // 获取免 Key 的 OpenFreeMap 矢量样式地址
-    function getOpenFreeMapStyleUrl() {
-      const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      return isDark
-        ? 'https://tiles.openfreemap.org/styles/dark'
-        : 'https://tiles.openfreemap.org/styles/liberty';
-    }
-
-    // 初始化 WebGL 动态轨迹图层
-    function setupRouteLayers() {
-      if (!map || map.getSource('cyber-route')) return;
-      map.addSource('cyber-route', {
-        type: 'geojson',
-        data: {
-          type: 'Feature',
-          geometry: { type: 'LineString', coordinates: [] },
-        },
-      });
-      // 底层外发光晕
-      map.addLayer({
-        id: 'cyber-route-glow',
-        type: 'line',
-        source: 'cyber-route',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: {
-          'line-color': '#0a84ff',
-          'line-width': 8,
-          'line-opacity': 0.28,
-          'line-blur': 4,
-        },
-      });
-      // 顶层科技蓝矢量虚线
-      map.addLayer({
-        id: 'cyber-route-line',
-        type: 'line',
-        source: 'cyber-route',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: {
-          'line-color': '#38bdf8',
-          'line-width': 3,
-          'line-dasharray': [2, 2],
-        },
-      });
-    }
-
     function initMap() {
-      if (map || !HAS_TRACCAR || typeof maplibregl === 'undefined') return;
-      map = new maplibregl.Map({
-        container: 'map',
-        style: getOpenFreeMapStyleUrl(),
-        center: [116.4074, 39.9042],
-        zoom: 15.5,
-        pitch: 48,
-        bearing: -15,
-        antialias: true,
-      });
+      if (map || !HAS_TRACCAR) return;
+      map = L.map('map', { zoomControl: false }).setView([39.9042, 116.4074], 15);
 
-      map.on('style.load', () => {
-        mapStyleLoaded = true;
-        setupRouteLayers();
-        refreshMapMarkersAndView();
-      });
+      // 高德标准矢量底图（style=7 精简路网，搭配定制冷蓝暗黑滤镜质感更高级）
+      vectorLayer = L.tileLayer(
+        'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',
+        { subdomains: ['1', '2', '3', '4'], maxZoom: 18 }
+      );
 
-      if (window.matchMedia) {
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-          if (map) {
-            mapStyleLoaded = false;
-            map.setStyle(getOpenFreeMapStyleUrl());
-          }
-        });
-      }
+      // 高德高清卫星影像图
+      satelliteLayer = L.tileLayer(
+        'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
+        { subdomains: ['1', '2', '3', '4'], maxZoom: 18 }
+      );
+
+      vectorLayer.addTo(map);
     }
 
-    // 切换 3D 倾斜 / 2D 俯视视角
-    function toggleMapPitch() {
-      if (!map) return;
-      is3DPitch = !is3DPitch;
-      const btn = document.getElementById('viewPitchBtn');
-      if (is3DPitch) {
-        map.easeTo({ pitch: 48, bearing: -15, duration: 550 });
-        btn.textContent = '3D 视角';
+    // 切换标准路网 / 卫星实景图层
+    function toggleMapLayer() {
+      if (!map || !vectorLayer || !satelliteLayer) return;
+      isSatellite = !isSatellite;
+      const mapEl = document.getElementById('map');
+      const btn = document.getElementById('layerToggleBtn');
+      if (isSatellite) {
+        map.removeLayer(vectorLayer);
+        satelliteLayer.addTo(map);
+        mapEl.className = 'satellite-mode';
+        btn.textContent = '🗺️ 标准路网';
       } else {
-        map.easeTo({ pitch: 0, bearing: 0, duration: 550 });
-        btn.textContent = '2D 俯视';
+        map.removeLayer(satelliteLayer);
+        vectorLayer.addTo(map);
+        mapEl.className = 'vector-mode';
+        btn.textContent = '🛰️ 卫星实景';
       }
     }
 
@@ -1581,10 +1549,8 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       document.getElementById('mapContainerWrap').style.display = 'block';
       initMap();
       setTimeout(() => {
-        if (map) {
-          map.resize();
-          refreshMapMarkersAndView();
-        }
+        map.invalidateSize();
+        refreshMapMarkersAndView();
       }, 150);
 
       if (pollTimer) clearInterval(pollTimer);
@@ -1595,26 +1561,19 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     function refreshMapMarkersAndView() {
       if (!map || !HAS_TRACCAR) return;
 
-      // 注意：MapLibre GL 坐标顺序为 [lng, lat]
       if (userCoords) {
-        const lngLat = [userCoords[1], userCoords[0]];
         if (!userMarker) {
-          userMarker = new maplibregl.Marker({ element: createRadarElement('user') })
-            .setLngLat(lngLat)
-            .addTo(map);
+          userMarker = L.marker(userCoords, { icon: createRadarIcon('user') }).addTo(map);
         } else {
-          userMarker.setLngLat(lngLat);
+          userMarker.setLatLng(userCoords);
         }
       }
 
       if (ownerCoords) {
-        const lngLat = [ownerCoords[1], ownerCoords[0]];
         if (!ownerMarker) {
-          ownerMarker = new maplibregl.Marker({ element: createRadarElement('owner') })
-            .setLngLat(lngLat)
-            .addTo(map);
+          ownerMarker = L.marker(ownerCoords, { icon: createRadarIcon('owner') }).addTo(map);
         } else {
-          ownerMarker.setLngLat(lngLat);
+          ownerMarker.setLatLng(ownerCoords);
         }
       }
 
@@ -1623,61 +1582,41 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         const distLabel = dist >= 1000 ? (dist / 1000).toFixed(2) + ' km' : dist + ' m';
         document.getElementById('distanceText').textContent = distLabel;
 
-        // 更新 WebGL 发光连线
-        if (mapStyleLoaded && map.getSource('cyber-route')) {
-          map.getSource('cyber-route').setData({
-            type: 'Feature',
-            geometry: {
-              type: 'LineString',
-              coordinates: [
-                [ownerCoords[1], ownerCoords[0]],
-                [userCoords[1], userCoords[0]],
-              ],
-            },
-          });
-        }
-
-        // 连线中点悬浮距离 HUD
-        const midLng = (userCoords[1] + ownerCoords[1]) / 2;
-        const midLat = (userCoords[0] + ownerCoords[0]) / 2;
-        if (!midHudMarker) {
-          const hudEl = document.createElement('div');
-          hudEl.className = 'route-hud-badge';
-          hudEl.textContent = distLabel;
-          midHudMarker = new maplibregl.Marker({ element: hudEl })
-            .setLngLat([midLng, midLat])
-            .addTo(map);
+        // 绘制或更新两点之间的动态流光轨迹线
+        const linePoints = [ownerCoords, userCoords];
+        if (!connectLine) {
+          connectLine = L.polyline(linePoints, {
+            color: '#38bdf8',
+            weight: 3.2,
+            opacity: 0.9,
+            className: 'cyber-route-line',
+          }).addTo(map);
         } else {
-          midHudMarker.getElement().textContent = distLabel;
-          midHudMarker.setLngLat([midLng, midLat]);
+          connectLine.setLatLngs(linePoints);
         }
 
-        const bounds = new maplibregl.LngLatBounds(
-          [Math.min(userCoords[1], ownerCoords[1]), Math.min(userCoords[0], ownerCoords[0])],
-          [Math.max(userCoords[1], ownerCoords[1]), Math.max(userCoords[0], ownerCoords[0])]
-        );
-        map.fitBounds(bounds, {
-          padding: { top: 65, bottom: 55, left: 55, right: 55 },
-          pitch: is3DPitch ? 48 : 0,
-          bearing: is3DPitch ? -15 : 0,
-          maxZoom: 17,
-          duration: 800,
+        // 在连线中点显示毛玻璃距离 HUD 悬浮徽章
+        const midLat = (userCoords[0] + ownerCoords[0]) / 2;
+        const midLng = (userCoords[1] + ownerCoords[1]) / 2;
+        const hudIcon = L.divIcon({
+          className: '',
+          html: \`<div class="route-hud-badge">\${distLabel}</div>\`,
+          iconSize: [0, 0],
         });
+        if (!midHudMarker) {
+          midHudMarker = L.marker([midLat, midLng], { icon: hudIcon, interactive: false }).addTo(map);
+        } else {
+          midHudMarker.setLatLng([midLat, midLng]);
+          midHudMarker.setIcon(hudIcon);
+        }
+
+        const bounds = L.latLngBounds([userCoords, ownerCoords]);
+        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 17 });
       } else if (ownerCoords) {
         document.getElementById('distanceText').textContent = '已锁定车主';
-        map.flyTo({
-          center: [ownerCoords[1], ownerCoords[0]],
-          zoom: 16.2,
-          pitch: is3DPitch ? 48 : 0,
-          duration: 800,
-        });
+        map.setView(ownerCoords, 16);
       } else if (userCoords) {
-        map.flyTo({
-          center: [userCoords[1], userCoords[0]],
-          zoom: 16.2,
-          pitch: is3DPitch ? 48 : 0,
-          duration: 800,
-        });
+        map.setView(userCoords, 16);
       }
     }
 
@@ -1691,7 +1630,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
           document.getElementById('distanceText').textContent = data.error;
           return;
         }
-        ownerCoords = [data.lat, data.lng];
+        ownerCoords = wgs84ToGcj02(data.lng, data.lat);
         document.getElementById('fixTimeText').textContent = formatRelativeTime(data.fixTime);
         refreshMapMarkersAndView();
       } catch (e) {
