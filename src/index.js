@@ -490,7 +490,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         --metric-bg: rgba(10, 132, 255, 0.12);
         --divider: rgba(255, 255, 255, 0.08);
         /* 定制赛博深蓝科技感滤镜：告别发灰反色，路网呈现深邃冷蓝质感 */
-        --map-filter: invert(94%) hue-rotate(192deg) saturate(135%) brightness(92%) contrast(106%);
+        --map-filter: invert(94%) hue-rotate(192deg) saturate(130%) brightness(90%) contrast(116%);
         --map-canvas-bg: #0b111e;
       }
     }
@@ -1485,7 +1485,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
       // 高德标准矢量底图（style=7 精简路网，搭配定制冷蓝暗黑滤镜质感更高级）
       vectorLayer = L.tileLayer(
-        'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',
+        'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
         { subdomains: ['1', '2', '3', '4'], maxZoom: 18 }
       );
 
