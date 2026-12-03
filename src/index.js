@@ -1,27 +1,27 @@
 /**
- * Smart Move-Car · 智能扫码挪车与实时位置追踪 (CartoDB 极简高定地图版)
+ * Smart Move-Car · 智能扫码挪车与实时位置追踪 (MapLibre GL 3D 科技版 · 零地图Key)
  */
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // 1. 触发挪车通知接口（Turnstile人机校验 + 总开关 + KV频控 + Bark持续响铃 + Apple地图跳转）
+    // 1. 触发挪车通知接口
     if (request.method === 'POST' && url.pathname === '/api/notify') {
       return handleNotify(request, env);
     }
 
-    // 2. 扫码人获取到精准GPS后补充上报坐标（校验10分钟Token）
+    // 2. 扫码人获取到精准GPS后补充上报坐标
     if (request.method === 'POST' && url.pathname === '/api/report-caller-loc') {
       return handleReportCallerLoc(request, env);
     }
 
-    // 3. 获取车主实时位置接口（未配置Traccar时自动降级，已配置时校验10分钟Token）
+    // 3. 获取车主实时位置接口
     if (request.method === 'GET' && url.pathname === '/api/location') {
       return handleLocation(request, env);
     }
 
-    // 4. 管理员状态与最近一次呼叫记录查询（校验静态密钥 ADMIN_KEY）
+    // 4. 管理员状态与最近一次呼叫记录查询
     if (url.pathname === '/api/admin/status') {
       return handleAdminStatus(request, env);
     }
@@ -36,7 +36,7 @@ export default {
       return handleAdminToggle(request, env);
     }
 
-    // 7. 默认返回前端页面（注入免打扰状态、Turnstile 密钥、Traccar 状态及脱敏车牌）
+    // 7. 默认返回前端页面
     const isPaused = env.RATE_LIMIT_KV ? (await env.RATE_LIMIT_KV.get('system:paused')) === '1' : false;
     const hasTraccar = Boolean(env.TRACCAR_URL && env.TRACCAR_URL.trim());
     const carPlate = (env.CAR_PLATE || '').trim().slice(0, 16);
@@ -50,7 +50,6 @@ export default {
   },
 };
 
-// 服务端 HTML 字符转义
 function escapeHtmlServer(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -60,14 +59,12 @@ function escapeHtmlServer(str) {
     .replace(/'/g, '&#39;');
 }
 
-// 验证静态管理员密钥
 function verifyAdmin(request, env) {
   if (!env.ADMIN_KEY) return false;
   const key = request.headers.get('x-admin-key') || '';
   return key === env.ADMIN_KEY;
 }
 
-// 服务端校验 Cloudflare Turnstile Token
 async function verifyTurnstile(token, clientIP, env) {
   if (!env.TURNSTILE_SECRET_KEY) return true;
   if (!token) return false;
@@ -119,7 +116,6 @@ function serverWgs84ToGcj02(lng, lat) {
   return [lat + dLat, lng + dLng];
 }
 
-// 查询管理员状态、开关及最近一次呼叫记录
 async function handleAdminStatus(request, env) {
   if (!verifyAdmin(request, env)) {
     return jsonResponse({ ok: false, error: '静态密钥错误或未配置 ADMIN_KEY' }, 401);
@@ -141,7 +137,6 @@ async function handleAdminStatus(request, env) {
   return jsonResponse({ ok: true, paused: isPaused, hasKV, lastCall });
 }
 
-// 验证 Bark 通知中的阅后即焚短效票据（有效期15分钟，单次消费）
 async function handleAdminTicketLogin(request, env) {
   try {
     const body = await request.json().catch(() => ({}));
@@ -191,7 +186,6 @@ async function handleAdminTicketLogin(request, env) {
   }
 }
 
-// 切换总开关（开启/关闭免打扰）
 async function handleAdminToggle(request, env) {
   if (!verifyAdmin(request, env)) {
     return jsonResponse({ ok: false, error: '静态密钥验证失败' }, 401);
@@ -212,13 +206,11 @@ async function handleAdminToggle(request, env) {
   return jsonResponse({ ok: true, paused });
 }
 
-// 处理一键挪车推送
 async function handleNotify(request, env) {
   try {
     const body = await request.json().catch(() => ({}));
     const clientIP = request.headers.get('CF-Connecting-IP') || 'unknown';
 
-    // 1. 优先校验 Turnstile 人机验证 Token
     const isHuman = await verifyTurnstile(body.cfToken, clientIP, env);
     if (!isHuman) {
       return jsonResponse(
@@ -227,7 +219,6 @@ async function handleNotify(request, env) {
       );
     }
 
-    // 2. 检查车主防骚扰总开关与 KV 限流
     if (env.RATE_LIMIT_KV) {
       const isPaused = (await env.RATE_LIMIT_KV.get('system:paused')) === '1';
       if (isPaused) {
@@ -263,13 +254,11 @@ async function handleNotify(request, env) {
     const carPlate = (env.CAR_PLATE || '').trim().slice(0, 16);
     const notifyTitle = carPlate ? `🚗 挪车提醒 · ${carPlate}` : '🚗 挪车提醒';
 
-    // 签发 15 分钟阅后即焚一次性后台免密链接
     const pageOrigin = new URL(request.url).origin;
     const ticketExp = Date.now() + 15 * 60 * 1000;
     const adminTicket = await signToken(`admin_ticket:${ticketExp}`, env.SIGN_SECRET);
     const oneTimeAdminUrl = `${pageOrigin}/?t=${adminTicket}&te=${ticketExp}`;
 
-    // 有坐标时主点击动作直达 Apple 地图步行导航；无坐标时回退为打开一次性后台
     let targetJumpUrl = oneTimeAdminUrl;
     let bodyText = note
       ? `留言：${note}\n💡 点击通知打开控制台（未获取到扫码人定位）`
@@ -336,7 +325,6 @@ async function handleNotify(request, env) {
   }
 }
 
-// 补充更新扫码人定位坐标
 async function handleReportCallerLoc(request, env) {
   if (!env.RATE_LIMIT_KV) return jsonResponse({ ok: false });
   try {
@@ -371,7 +359,6 @@ async function handleReportCallerLoc(request, env) {
   }
 }
 
-// 查询 Traccar 车主位置
 async function handleLocation(request, env) {
   if (!env.TRACCAR_URL || !env.TRACCAR_URL.trim()) {
     return jsonResponse({ ok: true, disabled: true });
@@ -449,7 +436,7 @@ function jsonResponse(data, status = 200) {
   });
 }
 
-// 前端单页应用
+// 前端单页应用 (MapLibre GL JS 3D 矢量引擎)
 function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
   const safePlate = escapeHtmlServer(carPlate);
   const pureLen = carPlate.replace(/[·\-\s]/g, '').length;
@@ -466,7 +453,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>${safePlate ? safePlate + ' · ' : ''}临时停靠 · 车辆呼叫</title>
-  ${hasTraccar ? '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>' : ''}
+  ${hasTraccar ? '<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" /><script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>' : ''}
   ${siteKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : ''}
   <style>
     :root {
@@ -501,7 +488,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         --accent-glow: rgba(10, 132, 255, 0.35);
         --metric-bg: rgba(10, 132, 255, 0.12);
         --divider: rgba(255, 255, 255, 0.08);
-        --map-canvas-bg: #0b0d12;
+        --map-canvas-bg: #0a0c10;
       }
     }
 
@@ -775,39 +762,47 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       padding: 9px 12px; border-radius: 12px; margin-bottom: 12px; line-height: 1.45;
     }
 
-    /* CartoDB 极简高定地图容器 */
+    /* MapLibre GL 3D 科技视窗 */
     .map-frame {
-      position: relative; width: 100%; height: 290px;
+      position: relative; width: 100%; height: 300px;
       border-radius: 18px; overflow: hidden;
       background: var(--map-canvas-bg);
       border: 0.5px solid var(--divider);
-      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.12);
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.18);
     }
-    #map { width: 100%; height: 100%; z-index: 1; background: var(--map-canvas-bg); }
-    .leaflet-control-attribution { display: none !important; }
+    #map { width: 100%; height: 100%; }
+    .maplibregl-ctrl-bottom-left,
+    .maplibregl-ctrl-bottom-right,
+    .maplibregl-ctrl-attrib { display: none !important; }
 
-    /* 动态流光连线动画 */
-    .cyber-route-line {
-      stroke-dasharray: 8, 8;
-      animation: routeFlow 1.2s linear infinite;
-      filter: drop-shadow(0 0 4px rgba(10, 132, 255, 0.65));
+    /* 3D / 2D 视角切换毛玻璃悬浮按钮 */
+    .map-view-toggle {
+      position: absolute; top: 10px; right: 10px; z-index: 5;
+      padding: 5px 10px; border-radius: 10px;
+      background: rgba(20, 24, 34, 0.72);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 0.5px solid rgba(255, 255, 255, 0.2);
+      color: #f5f5f7;
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      cursor: pointer; user-select: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+      transition: transform 0.15s ease;
     }
-    @keyframes routeFlow {
-      to { stroke-dashoffset: -16; }
-    }
+    .map-view-toggle:active { transform: scale(0.94); }
 
     /* 连线中点悬浮 HUD 距离徽章 */
     .route-hud-badge {
       display: inline-flex; align-items: center; justify-content: center;
-      padding: 3px 9px; border-radius: 999px;
-      background: rgba(15, 23, 42, 0.82);
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(12, 18, 30, 0.85);
       backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      border: 0.5px solid rgba(56, 189, 248, 0.45);
+      border: 0.5px solid rgba(56, 189, 248, 0.55);
       color: #38bdf8;
       font-family: "SF Mono", ui-monospace, Menlo, monospace;
       font-size: 11px; font-weight: 700; white-space: nowrap;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-      transform: translate(-50%, -50%);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
     }
 
     .legend-bar {
@@ -818,15 +813,15 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     .dot-blue { width: 8px; height: 8px; border-radius: 50%; background: #0a84ff; }
     .dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; }
 
-    .radar-marker { position: relative; width: 24px; height: 24px; }
+    .radar-marker { position: relative; width: 26px; height: 26px; }
     .radar-core {
-      position: absolute; top: 6px; left: 6px; width: 12px; height: 12px;
+      position: absolute; top: 7px; left: 7px; width: 12px; height: 12px;
       border-radius: 50%; border: 2.5px solid #fff;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.35); z-index: 2;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45); z-index: 2;
     }
     .radar-wave {
-      position: absolute; top: 0; left: 0; width: 24px; height: 24px;
-      border-radius: 50%; opacity: 0.6;
+      position: absolute; top: 0; left: 0; width: 26px; height: 26px;
+      border-radius: 50%; opacity: 0.65;
       animation: radarPulse 2.2s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
     }
     .radar-owner .radar-core { background: #ff3b30; }
@@ -836,7 +831,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
     @keyframes radarPulse {
       0% { transform: scale(0.5); opacity: 0.85; }
-      100% { transform: scale(2.4); opacity: 0; }
+      100% { transform: scale(2.5); opacity: 0; }
     }
     @keyframes fadeSlideIn {
       from { opacity: 0; transform: translateY(10px); }
@@ -969,6 +964,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
       <div id="mapContainerWrap">
         <div class="map-frame">
+          <button type="button" class="map-view-toggle" id="viewPitchBtn" onclick="toggleMapPitch()">3D 视角</button>
           <div id="map"></div>
         </div>
 
@@ -1025,16 +1021,16 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     let cooldownTimer = null;
     let geoWatchId = null;
 
-    // 地图与动态轨迹对象
+    // MapLibre GL 3D 地图状态对象
     let map = null;
-    let cartoTileLayer = null;
+    let mapStyleLoaded = false;
+    let is3DPitch = true;
     let userMarker = null;
     let ownerMarker = null;
-    let connectLine = null;
     let midHudMarker = null;
-    let userCoords = null;     // WGS-84 [lat, lng] 用于 CartoDB 底图渲染
+    let userCoords = null;     // [lat, lng] (WGS-84)
     let rawUserWgs84 = null;   // { lat, lng }
-    let ownerCoords = null;    // WGS-84 [lat, lng] 用于 CartoDB 底图渲染
+    let ownerCoords = null;    // [lat, lng] (WGS-84)
 
     function escapeHtml(str) {
       return String(str)
@@ -1281,13 +1277,11 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       return '车主位置：较早前更新';
     }
 
-    function createRadarIcon(type) {
-      return L.divIcon({
-        className: '',
-        html: \`<div class="radar-marker radar-\${type}"><div class="radar-wave"></div><div class="radar-core"></div></div>\`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
-      });
+    function createRadarElement(type) {
+      const el = document.createElement('div');
+      el.className = \`radar-marker radar-\${type}\`;
+      el.innerHTML = '<div class="radar-wave"></div><div class="radar-core"></div>';
+      return el;
     }
 
     function syncCallerLocationToServer() {
@@ -1323,7 +1317,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
       const onSuccess = (pos) => {
         rawUserWgs84 = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        // CartoDB 底图直接使用标准 WGS-84 坐标，无需偏移转换
         userCoords = [pos.coords.latitude, pos.coords.longitude];
         warnEl.style.display = 'none';
         if (HAS_TRACCAR) {
@@ -1443,7 +1436,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
         if (data.ok) {
           statusBox.innerHTML = HAS_TRACCAR
-            ? '<span>✓</span><span>通知已成功送达车主终端，已为您解锁 10 分钟实时位置追踪。</span>'
+            ? '<span>✓</span><span>通知已成功送达车主终端，已为您解锁 10 分钟 3D 实时位置追踪。</span>'
             : '<span>✓</span><span>通知已成功送达车主终端，车主正在赶来，请稍候。</span>';
           statusBox.className = 'status success';
           startButtonCooldown(60);
@@ -1469,28 +1462,90 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       }
     }
 
-    // 获取当前系统色彩模式对应的 CartoDB 高定底图地址
-    function getCartoTileUrl() {
+    // 获取免 Key 的 OpenFreeMap 矢量样式地址
+    function getOpenFreeMapStyleUrl() {
       const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const styleName = isDark ? 'dark_all' : 'light_all';
-      return \`https://{s}.basemaps.cartocdn.com/\${styleName}/{z}/{x}/{y}{r}.png\`;
+      return isDark
+        ? 'https://tiles.openfreemap.org/styles/dark'
+        : 'https://tiles.openfreemap.org/styles/liberty';
+    }
+
+    // 初始化 WebGL 动态轨迹图层
+    function setupRouteLayers() {
+      if (!map || map.getSource('cyber-route')) return;
+      map.addSource('cyber-route', {
+        type: 'geojson',
+        data: {
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: [] },
+        },
+      });
+      // 底层外发光晕
+      map.addLayer({
+        id: 'cyber-route-glow',
+        type: 'line',
+        source: 'cyber-route',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': '#0a84ff',
+          'line-width': 8,
+          'line-opacity': 0.28,
+          'line-blur': 4,
+        },
+      });
+      // 顶层科技蓝矢量虚线
+      map.addLayer({
+        id: 'cyber-route-line',
+        type: 'line',
+        source: 'cyber-route',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': '#38bdf8',
+          'line-width': 3,
+          'line-dasharray': [2, 2],
+        },
+      });
     }
 
     function initMap() {
-      if (map || !HAS_TRACCAR) return;
-      map = L.map('map', { zoomControl: false }).setView([39.9042, 116.4074], 15);
-      cartoTileLayer = L.tileLayer(getCartoTileUrl(), {
-        subdomains: 'abcd',
-        maxZoom: 20,
-      }).addTo(map);
+      if (map || !HAS_TRACCAR || typeof maplibregl === 'undefined') return;
+      map = new maplibregl.Map({
+        container: 'map',
+        style: getOpenFreeMapStyleUrl(),
+        center: [116.4074, 39.9042],
+        zoom: 15.5,
+        pitch: 48,
+        bearing: -15,
+        antialias: true,
+      });
 
-      // 监听系统深色/浅色主题动态切换，实时刷新 CartoDB 底图风格
+      map.on('style.load', () => {
+        mapStyleLoaded = true;
+        setupRouteLayers();
+        refreshMapMarkersAndView();
+      });
+
       if (window.matchMedia) {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-          if (cartoTileLayer) {
-            cartoTileLayer.setUrl(getCartoTileUrl());
+          if (map) {
+            mapStyleLoaded = false;
+            map.setStyle(getOpenFreeMapStyleUrl());
           }
         });
+      }
+    }
+
+    // 切换 3D 倾斜 / 2D 俯视视角
+    function toggleMapPitch() {
+      if (!map) return;
+      is3DPitch = !is3DPitch;
+      const btn = document.getElementById('viewPitchBtn');
+      if (is3DPitch) {
+        map.easeTo({ pitch: 48, bearing: -15, duration: 550 });
+        btn.textContent = '3D 视角';
+      } else {
+        map.easeTo({ pitch: 0, bearing: 0, duration: 550 });
+        btn.textContent = '2D 俯视';
       }
     }
 
@@ -1526,8 +1581,10 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       document.getElementById('mapContainerWrap').style.display = 'block';
       initMap();
       setTimeout(() => {
-        map.invalidateSize();
-        refreshMapMarkersAndView();
+        if (map) {
+          map.resize();
+          refreshMapMarkersAndView();
+        }
       }, 150);
 
       if (pollTimer) clearInterval(pollTimer);
@@ -1538,19 +1595,26 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     function refreshMapMarkersAndView() {
       if (!map || !HAS_TRACCAR) return;
 
+      // 注意：MapLibre GL 坐标顺序为 [lng, lat]
       if (userCoords) {
+        const lngLat = [userCoords[1], userCoords[0]];
         if (!userMarker) {
-          userMarker = L.marker(userCoords, { icon: createRadarIcon('user') }).addTo(map);
+          userMarker = new maplibregl.Marker({ element: createRadarElement('user') })
+            .setLngLat(lngLat)
+            .addTo(map);
         } else {
-          userMarker.setLatLng(userCoords);
+          userMarker.setLngLat(lngLat);
         }
       }
 
       if (ownerCoords) {
+        const lngLat = [ownerCoords[1], ownerCoords[0]];
         if (!ownerMarker) {
-          ownerMarker = L.marker(ownerCoords, { icon: createRadarIcon('owner') }).addTo(map);
+          ownerMarker = new maplibregl.Marker({ element: createRadarElement('owner') })
+            .setLngLat(lngLat)
+            .addTo(map);
         } else {
-          ownerMarker.setLatLng(ownerCoords);
+          ownerMarker.setLngLat(lngLat);
         }
       }
 
@@ -1559,41 +1623,61 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         const distLabel = dist >= 1000 ? (dist / 1000).toFixed(2) + ' km' : dist + ' m';
         document.getElementById('distanceText').textContent = distLabel;
 
-        // 绘制或更新两点之间的动态流光轨迹线
-        const linePoints = [ownerCoords, userCoords];
-        if (!connectLine) {
-          connectLine = L.polyline(linePoints, {
-            color: '#0a84ff',
-            weight: 3,
-            opacity: 0.85,
-            className: 'cyber-route-line',
-          }).addTo(map);
-        } else {
-          connectLine.setLatLngs(linePoints);
+        // 更新 WebGL 发光连线
+        if (mapStyleLoaded && map.getSource('cyber-route')) {
+          map.getSource('cyber-route').setData({
+            type: 'Feature',
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [ownerCoords[1], ownerCoords[0]],
+                [userCoords[1], userCoords[0]],
+              ],
+            },
+          });
         }
 
-        // 在连线中点显示毛玻璃距离 HUD 悬浮徽章
-        const midLat = (userCoords[0] + ownerCoords[0]) / 2;
+        // 连线中点悬浮距离 HUD
         const midLng = (userCoords[1] + ownerCoords[1]) / 2;
-        const hudIcon = L.divIcon({
-          className: '',
-          html: \`<div class="route-hud-badge">\${distLabel}</div>\`,
-          iconSize: [0, 0],
-        });
+        const midLat = (userCoords[0] + ownerCoords[0]) / 2;
         if (!midHudMarker) {
-          midHudMarker = L.marker([midLat, midLng], { icon: hudIcon, interactive: false }).addTo(map);
+          const hudEl = document.createElement('div');
+          hudEl.className = 'route-hud-badge';
+          hudEl.textContent = distLabel;
+          midHudMarker = new maplibregl.Marker({ element: hudEl })
+            .setLngLat([midLng, midLat])
+            .addTo(map);
         } else {
-          midHudMarker.setLatLng([midLat, midLng]);
-          midHudMarker.setIcon(hudIcon);
+          midHudMarker.getElement().textContent = distLabel;
+          midHudMarker.setLngLat([midLng, midLat]);
         }
 
-        const bounds = L.latLngBounds([userCoords, ownerCoords]);
-        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 17 });
+        const bounds = new maplibregl.LngLatBounds(
+          [Math.min(userCoords[1], ownerCoords[1]), Math.min(userCoords[0], ownerCoords[0])],
+          [Math.max(userCoords[1], ownerCoords[1]), Math.max(userCoords[0], ownerCoords[0])]
+        );
+        map.fitBounds(bounds, {
+          padding: { top: 65, bottom: 55, left: 55, right: 55 },
+          pitch: is3DPitch ? 48 : 0,
+          bearing: is3DPitch ? -15 : 0,
+          maxZoom: 17,
+          duration: 800,
+        });
       } else if (ownerCoords) {
         document.getElementById('distanceText').textContent = '已锁定车主';
-        map.setView(ownerCoords, 16);
+        map.flyTo({
+          center: [ownerCoords[1], ownerCoords[0]],
+          zoom: 16.2,
+          pitch: is3DPitch ? 48 : 0,
+          duration: 800,
+        });
       } else if (userCoords) {
-        map.setView(userCoords, 16);
+        map.flyTo({
+          center: [userCoords[1], userCoords[0]],
+          zoom: 16.2,
+          pitch: is3DPitch ? 48 : 0,
+          duration: 800,
+        });
       }
     }
 
@@ -1607,7 +1691,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
           document.getElementById('distanceText').textContent = data.error;
           return;
         }
-        // CartoDB 底图直接使用标准 WGS-84 坐标
         ownerCoords = [data.lat, data.lng];
         document.getElementById('fixTimeText').textContent = formatRelativeTime(data.fixTime);
         refreshMapMarkersAndView();
