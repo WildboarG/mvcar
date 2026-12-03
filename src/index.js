@@ -1,13 +1,6 @@
 /**
- * Welcome to Cloudflare Workers! This is your first worker.
- *
- * - Run "npm run dev" in your terminal to start a development server
- * - Open a browser tab at http://localhost:8787/ to see your worker in action
- * - Run "npm run deploy" to publish your worker
- *
- * Learn more at https://developers.cloudflare.com/workers/
+ * Smart Move-Car · 智能扫码挪车与实时位置追踪 (CartoDB 极简高定地图版)
  */
-
 
 export default {
   async fetch(request, env) {
@@ -57,7 +50,7 @@ export default {
   },
 };
 
-// 服务端 HTML 字符转义（防止环境变量中的特殊字符引发 XSS）
+// 服务端 HTML 字符转义
 function escapeHtmlServer(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -98,7 +91,7 @@ async function verifyTurnstile(token, clientIP, env) {
   }
 }
 
-// 服务端 WGS-84 转 GCJ-02（供生成 Apple 地图精准步行导航链接）
+// 服务端 WGS-84 转 GCJ-02（仅用于生成国内 Apple 地图步行导航链接）
 function serverWgs84ToGcj02(lng, lat) {
   const a = 6378245.0, ee = 0.00669342162296594323;
   if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lat, lng];
@@ -270,7 +263,7 @@ async function handleNotify(request, env) {
     const carPlate = (env.CAR_PLATE || '').trim().slice(0, 16);
     const notifyTitle = carPlate ? `🚗 挪车提醒 · ${carPlate}` : '🚗 挪车提醒';
 
-    // 签发 15 分钟阅后即焚一次性后台免密链接（不暴露真实 ADMIN_KEY）
+    // 签发 15 分钟阅后即焚一次性后台免密链接
     const pageOrigin = new URL(request.url).origin;
     const ticketExp = Date.now() + 15 * 60 * 1000;
     const adminTicket = await signToken(`admin_ticket:${ticketExp}`, env.SIGN_SECRET);
@@ -290,7 +283,6 @@ async function handleNotify(request, env) {
         : '有人在车旁扫码请求挪车\n📍 点击直达 Apple 地图导航 · 长按通知可复制后台链接';
     }
 
-    // POST JSON 调用 Bark：持续响铃 call: 1 + 点击跳 Apple 地图 + 长按复制一次性后台链接
     const barkRes = await fetch(env.BARK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=UTF-8' },
@@ -379,7 +371,7 @@ async function handleReportCallerLoc(request, env) {
   }
 }
 
-// 查询 Traccar 车主位置（未配置 TRACCAR_URL 时自动降级）
+// 查询 Traccar 车主位置
 async function handleLocation(request, env) {
   if (!env.TRACCAR_URL || !env.TRACCAR_URL.trim()) {
     return jsonResponse({ ok: true, disabled: true });
@@ -491,7 +483,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       --accent-glow: rgba(0, 113, 227, 0.28);
       --metric-bg: rgba(0, 113, 227, 0.06);
       --divider: rgba(0, 0, 0, 0.06);
-      --map-filter: none;
+      --map-canvas-bg: #eef0f3;
     }
 
     @media (prefers-color-scheme: dark) {
@@ -509,7 +501,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         --accent-glow: rgba(10, 132, 255, 0.35);
         --metric-bg: rgba(10, 132, 255, 0.12);
         --divider: rgba(255, 255, 255, 0.08);
-        --map-filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(90%);
+        --map-canvas-bg: #0b0d12;
       }
     }
 
@@ -553,7 +545,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     }
     .pill-dot.paused { background: #ff9f0a; box-shadow: 0 0 8px #ff9f0a; }
 
-    /* 脱敏车牌铭牌样式 */
     .plate-badge {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       margin: 0 auto 12px; padding: 5px 14px; border-radius: 10px;
@@ -784,14 +775,40 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       padding: 9px 12px; border-radius: 12px; margin-bottom: 12px; line-height: 1.45;
     }
 
+    /* CartoDB 极简高定地图容器 */
     .map-frame {
-      position: relative; width: 100%; height: 280px;
+      position: relative; width: 100%; height: 290px;
       border-radius: 18px; overflow: hidden;
+      background: var(--map-canvas-bg);
       border: 0.5px solid var(--divider);
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.12);
     }
-    #map { width: 100%; height: 100%; z-index: 1; }
-    #map .leaflet-tile-pane { filter: var(--map-filter); }
+    #map { width: 100%; height: 100%; z-index: 1; background: var(--map-canvas-bg); }
     .leaflet-control-attribution { display: none !important; }
+
+    /* 动态流光连线动画 */
+    .cyber-route-line {
+      stroke-dasharray: 8, 8;
+      animation: routeFlow 1.2s linear infinite;
+      filter: drop-shadow(0 0 4px rgba(10, 132, 255, 0.65));
+    }
+    @keyframes routeFlow {
+      to { stroke-dashoffset: -16; }
+    }
+
+    /* 连线中点悬浮 HUD 距离徽章 */
+    .route-hud-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 3px 9px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 0.5px solid rgba(56, 189, 248, 0.45);
+      color: #38bdf8;
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      transform: translate(-50%, -50%);
+    }
 
     .legend-bar {
       display: flex; justify-content: center; gap: 18px;
@@ -961,6 +978,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         </div>
       </div>
     </div>
+
     <footer class="footer-credit">
       Powered by <a href="https://github.com/WildboarG/mvcar" target="_blank" rel="noopener">@WildboarG</a>
     </footer>
@@ -1006,12 +1024,17 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
     let clockTimer = null;
     let cooldownTimer = null;
     let geoWatchId = null;
+
+    // 地图与动态轨迹对象
     let map = null;
+    let cartoTileLayer = null;
     let userMarker = null;
     let ownerMarker = null;
-    let userCoords = null;
-    let rawUserWgs84 = null;
-    let ownerCoords = null;
+    let connectLine = null;
+    let midHudMarker = null;
+    let userCoords = null;     // WGS-84 [lat, lng] 用于 CartoDB 底图渲染
+    let rawUserWgs84 = null;   // { lat, lng }
+    let ownerCoords = null;    // WGS-84 [lat, lng] 用于 CartoDB 底图渲染
 
     function escapeHtml(str) {
       return String(str)
@@ -1206,6 +1229,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       input.focus();
     }
 
+    // WGS-84 转 GCJ-02（仅用于生成国内 Apple 地图跳转坐标）
     function wgs84ToGcj02(lng, lat) {
       const a = 6378245.0, ee = 0.00669342162296594323;
       if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lat, lng];
@@ -1299,7 +1323,8 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
       const onSuccess = (pos) => {
         rawUserWgs84 = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        userCoords = wgs84ToGcj02(pos.coords.longitude, pos.coords.latitude);
+        // CartoDB 底图直接使用标准 WGS-84 坐标，无需偏移转换
+        userCoords = [pos.coords.latitude, pos.coords.longitude];
         warnEl.style.display = 'none';
         if (HAS_TRACCAR) {
           refreshMapMarkersAndView();
@@ -1350,7 +1375,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
           (pos) => {
             clearTimeout(timer);
             rawUserWgs84 = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            userCoords = wgs84ToGcj02(pos.coords.longitude, pos.coords.latitude);
+            userCoords = [pos.coords.latitude, pos.coords.longitude];
             resolve(rawUserWgs84);
           },
           () => {
@@ -1444,12 +1469,29 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
       }
     }
 
+    // 获取当前系统色彩模式对应的 CartoDB 高定底图地址
+    function getCartoTileUrl() {
+      const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const styleName = isDark ? 'dark_all' : 'light_all';
+      return \`https://{s}.basemaps.cartocdn.com/\${styleName}/{z}/{x}/{y}{r}.png\`;
+    }
+
     function initMap() {
       if (map || !HAS_TRACCAR) return;
       map = L.map('map', { zoomControl: false }).setView([39.9042, 116.4074], 15);
-      L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
-        subdomains: ['1', '2', '3', '4'],
+      cartoTileLayer = L.tileLayer(getCartoTileUrl(), {
+        subdomains: 'abcd',
+        maxZoom: 20,
       }).addTo(map);
+
+      // 监听系统深色/浅色主题动态切换，实时刷新 CartoDB 底图风格
+      if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          if (cartoTileLayer) {
+            cartoTileLayer.setUrl(getCartoTileUrl());
+          }
+        });
+      }
     }
 
     function startTracking() {
@@ -1470,7 +1512,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         document.getElementById('countdownText').textContent = \`\${m}:\${s}\`;
       }, 1000);
 
-      // 分支 A：未配置 Traccar（纯 Bark 通知 + 倒计时模式）
       if (!HAS_TRACCAR) {
         document.getElementById('mapContainerWrap').style.display = 'none';
         document.getElementById('telemetryBar').style.marginBottom = '0';
@@ -1482,7 +1523,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
         return;
       }
 
-      // 分支 B：已配置 Traccar（完整双向实时地图追踪模式）
       document.getElementById('mapContainerWrap').style.display = 'block';
       initMap();
       setTimeout(() => {
@@ -1516,8 +1556,37 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
 
       if (userCoords && ownerCoords) {
         const dist = Math.round(calcDistance(userCoords[0], userCoords[1], ownerCoords[0], ownerCoords[1]));
-        document.getElementById('distanceText').textContent =
-          dist >= 1000 ? (dist / 1000).toFixed(2) + ' km' : dist + ' m';
+        const distLabel = dist >= 1000 ? (dist / 1000).toFixed(2) + ' km' : dist + ' m';
+        document.getElementById('distanceText').textContent = distLabel;
+
+        // 绘制或更新两点之间的动态流光轨迹线
+        const linePoints = [ownerCoords, userCoords];
+        if (!connectLine) {
+          connectLine = L.polyline(linePoints, {
+            color: '#0a84ff',
+            weight: 3,
+            opacity: 0.85,
+            className: 'cyber-route-line',
+          }).addTo(map);
+        } else {
+          connectLine.setLatLngs(linePoints);
+        }
+
+        // 在连线中点显示毛玻璃距离 HUD 悬浮徽章
+        const midLat = (userCoords[0] + ownerCoords[0]) / 2;
+        const midLng = (userCoords[1] + ownerCoords[1]) / 2;
+        const hudIcon = L.divIcon({
+          className: '',
+          html: \`<div class="route-hud-badge">\${distLabel}</div>\`,
+          iconSize: [0, 0],
+        });
+        if (!midHudMarker) {
+          midHudMarker = L.marker([midLat, midLng], { icon: hudIcon, interactive: false }).addTo(map);
+        } else {
+          midHudMarker.setLatLng([midLat, midLng]);
+          midHudMarker.setIcon(hudIcon);
+        }
+
         const bounds = L.latLngBounds([userCoords, ownerCoords]);
         map.fitBounds(bounds, { padding: [55, 55], maxZoom: 17 });
       } else if (ownerCoords) {
@@ -1538,7 +1607,8 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate) {
           document.getElementById('distanceText').textContent = data.error;
           return;
         }
-        ownerCoords = wgs84ToGcj02(data.lng, data.lat);
+        // CartoDB 底图直接使用标准 WGS-84 坐标
+        ownerCoords = [data.lat, data.lng];
         document.getElementById('fixTimeText').textContent = formatRelativeTime(data.fixTime);
         refreshMapMarkersAndView();
       } catch (e) {
