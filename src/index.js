@@ -746,6 +746,21 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
     .primary-btn:hover { background: var(--accent-hover); }
     .primary-btn:active { transform: scale(0.97); }
     .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; transform: none; }
+    .contact-phone-btn {
+      margin-top: 12px;
+      background: var(--metric-bg);
+      color: var(--accent);
+      border: 1px solid rgba(0, 113, 227, 0.22);
+      box-shadow: none;
+    }
+    .contact-phone-btn:hover { background: rgba(0, 113, 227, 0.12); }
+    .contact-phone-btn.is-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 8px 20px -4px var(--accent-glow);
+    }
+    .contact-phone-btn.is-primary:hover { background: var(--accent-hover); }
 
     .status {
       margin-top: 14px; padding: 12px 14px; border-radius: 14px;
@@ -962,10 +977,6 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
         车辆当前暂不接收呼叫。如有紧急情况，可拨打车主电话。
       </div>
 
-      <button class="primary-btn" id="contactPhoneBtn" onclick="callOwner()" style="display:none;">
-        📞 拨打车主电话
-      </button>
-
       <div id="callerArea">
         <div class="quick-tags">
           <span class="tag-chip" onclick="fillNote('挡住出口了，麻烦挪一下')">挡住出口了</span>
@@ -990,6 +1001,10 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
 
         <div id="statusBox" class="status"></div>
       </div>
+
+      <button class="primary-btn contact-phone-btn" id="contactPhoneBtn" onclick="callOwner()" style="display:none;">
+        📞 拨打车主电话
+      </button>
     </div>
 
     <div class="glass-card" id="mapSection">
@@ -1094,6 +1109,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
       const phoneButton = document.getElementById('contactPhoneBtn');
       const sw = document.getElementById('notifyEnableSwitch');
       const swLabel = document.getElementById('adminSwitchLabel');
+      phoneButton.classList.toggle('is-primary', paused);
 
       if (paused) {
         dot.classList.add('paused');
