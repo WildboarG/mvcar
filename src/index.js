@@ -472,7 +472,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
   const pureLen = carPlate.replace(/[·\-\s]/g, '').length;
   const plateClass = pureLen >= 8 ? 'plate-badge ev-green' : 'plate-badge';
   const plateHtml = safePlate
-    ? `<div class="${plateClass}"><span class="plate-dot"></span><span>${safePlate}</span><span class="plate-dot"></span></div>`
+    ? `<div class="${plateClass}" aria-label="车牌号码 ${safePlate}"><span class="plate-dot"></span><span>${safePlate}</span><span class="plate-dot"></span></div>`
     : '';
 
   return `<!DOCTYPE html>
@@ -481,445 +481,802 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>${safePlate ? safePlate + ' · ' : ''}临时停靠 · 车辆呼叫</title>
   ${hasTraccar ? '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>' : ''}
   ${siteKey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : ''}
   <style>
     :root {
-      --bg-base: #f5f5f7;
-      --glass-bg: rgba(255, 255, 255, 0.72);
-      --glass-border: rgba(255, 255, 255, 0.85);
-      --glass-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.08), 0 0 1px 1px rgba(0, 0, 0, 0.04);
-      --text-primary: #1d1d1f;
-      --text-secondary: #86868b;
-      --input-bg: rgba(118, 118, 128, 0.09);
-      --input-focus-bg: rgba(255, 255, 255, 0.95);
-      --accent: #0071e3;
-      --accent-hover: #0077ed;
-      --accent-glow: rgba(0, 113, 227, 0.28);
-      --metric-bg: rgba(0, 113, 227, 0.06);
-      --divider: rgba(0, 0, 0, 0.06);
-      --map-filter: contrast(103%) saturate(108%);
-      --map-canvas-bg: #eef0f3;
+      --bg-grouped: #F2F2F7;
+      --bg-card: #FFFFFF;
+      --bg-secondary-fill: rgba(120, 120, 128, 0.12);
+      --bg-tertiary-fill: rgba(120, 120, 128, 0.08);
+      --text-primary: #000000;
+      --text-secondary: rgba(60, 60, 67, 0.65);
+      --text-tertiary: rgba(60, 60, 67, 0.36);
+      --separator: rgba(60, 60, 67, 0.14);
+      --accent: #007AFF;
+      --accent-active: #0062CC;
+      --accent-tint: rgba(0, 122, 255, 0.10);
+      --green: #34C759;
+      --green-text: #1E8E3E;
+      --green-tint: rgba(52, 199, 89, 0.12);
+      --orange: #FF9500;
+      --orange-text: #B25E00;
+      --orange-tint: rgba(255, 149, 0, 0.12);
+      --red: #FF3B30;
+      --red-tint: rgba(255, 59, 48, 0.12);
+      --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+      --map-filter: contrast(102%) saturate(105%);
+      --map-canvas-bg: #E5E5EA;
+      --glass-material: rgba(255, 255, 255, 0.78);
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg-base: #000000;
-        --glass-bg: rgba(28, 28, 30, 0.72);
-        --glass-border: rgba(255, 255, 255, 0.12);
-        --glass-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65), 0 0 1px 1px rgba(255, 255, 255, 0.08);
-        --text-primary: #f5f5f7;
-        --text-secondary: #98989d;
-        --input-bg: rgba(118, 118, 128, 0.22);
-        --input-focus-bg: rgba(44, 44, 46, 0.9);
-        --accent: #0a84ff;
-        --accent-hover: #409cff;
-        --accent-glow: rgba(10, 132, 255, 0.35);
-        --metric-bg: rgba(10, 132, 255, 0.12);
-        --divider: rgba(255, 255, 255, 0.08);
-        --map-filter: invert(94%) hue-rotate(192deg) saturate(130%) brightness(90%) contrast(116%);
-        --map-canvas-bg: #0b111e;
+        --bg-grouped: #000000;
+        --bg-card: #1C1C1E;
+        --bg-secondary-fill: rgba(120, 120, 128, 0.24);
+        --bg-tertiary-fill: rgba(120, 120, 128, 0.16);
+        --text-primary: #FFFFFF;
+        --text-secondary: rgba(235, 235, 245, 0.62);
+        --text-tertiary: rgba(235, 235, 245, 0.32);
+        --separator: rgba(84, 84, 88, 0.36);
+        --accent: #0A84FF;
+        --accent-active: #409CFF;
+        --accent-tint: rgba(10, 132, 255, 0.16);
+        --green: #30D158;
+        --green-text: #30D158;
+        --green-tint: rgba(48, 209, 88, 0.16);
+        --orange: #FF9F0A;
+        --orange-text: #FF9F0A;
+        --orange-tint: rgba(255, 159, 10, 0.16);
+        --red: #FF453A;
+        --red-tint: rgba(255, 69, 58, 0.16);
+        --card-shadow: none;
+        --map-filter: invert(94%) hue-rotate(192deg) saturate(125%) brightness(90%) contrast(114%);
+        --map-canvas-bg: #111622;
+        --glass-material: rgba(28, 28, 30, 0.80);
       }
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
-      background-color: var(--bg-base);
+      background-color: var(--bg-grouped);
       color: var(--text-primary);
-      padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
-      display: flex; flex-direction: column; align-items: center; min-height: 100vh;
-      position: relative; overflow-x: hidden;
+      line-height: 1.47;
+      padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 28px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100dvh;
       -webkit-font-smoothing: antialiased;
     }
 
-    .ambient-glow {
-      position: fixed; top: -120px; left: 50%; transform: translateX(-50%);
-      width: 140vw; max-width: 680px; height: 380px; pointer-events: none; z-index: 0;
-      background: radial-gradient(ellipse at 30% 30%, rgba(10, 132, 255, 0.22), transparent 60%),
-                  radial-gradient(ellipse at 70% 40%, rgba(191, 90, 242, 0.18), transparent 60%),
-                  radial-gradient(ellipse at 50% 70%, rgba(48, 209, 88, 0.12), transparent 60%);
-      filter: blur(50px);
+    .container {
+      width: 100%;
+      max-width: 430px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
     }
 
-    .container {
-      width: 100%; max-width: 420px; position: relative; z-index: 1;
-      display: flex; flex-direction: column; gap: 16px;
+    /* 顶部状态导航栏（仅悬浮栏使用轻量毛玻璃） */
+    .top-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 2px 0;
     }
 
     .pill-badge {
-      align-self: center; display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 14px; border-radius: 999px;
-      background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-      border: 0.5px solid var(--glass-border);
-      font-size: 12px; font-weight: 500; color: var(--text-secondary);
-      letter-spacing: 0.02em; cursor: pointer; user-select: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 32px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--glass-material);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 0.5px solid var(--separator);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.15s ease;
     }
-    .pill-dot {
-      width: 6px; height: 6px; border-radius: 50%; background: #30d158;
-      box-shadow: 0 0 8px #30d158; transition: all 0.3s;
+    .pill-badge:active {
+      transform: scale(0.96);
     }
-    .pill-dot.paused { background: #ff9f0a; box-shadow: 0 0 8px #ff9f0a; }
 
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      transition: background-color 0.25s ease;
+    }
+    .pill-dot.paused {
+      background: var(--orange);
+    }
+
+    /* 车主防骚扰控制台 */
+    .admin-card {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--accent);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: var(--card-shadow);
+      animation: fadeSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .admin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .admin-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .admin-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .admin-btn-link,
+    .admin-close {
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 8px;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .admin-btn-link {
+      color: var(--accent);
+      background: var(--accent-tint);
+    }
+    .admin-close {
+      color: var(--text-secondary);
+    }
+
+    .admin-auth-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .admin-auth-row input {
+      margin-bottom: 0;
+      min-height: 44px;
+      padding: 10px 14px;
+      font-size: 16px;
+    }
+
+    .admin-auth-btn {
+      min-height: 44px;
+      padding: 0 18px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .admin-body {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .admin-control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .admin-desc {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .admin-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .last-call-box {
+      background: var(--bg-tertiary-fill);
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .last-call-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 0.5px solid var(--separator);
+    }
+
+    .last-call-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    .last-call-val {
+      color: var(--text-primary);
+      font-weight: 500;
+      text-align: right;
+      word-break: break-all;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 8px;
+      min-height: 34px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--accent-tint);
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* 原生 iOS Switch */
+    .ios-switch {
+      position: relative;
+      display: inline-block;
+      width: 51px;
+      height: 31px;
+      flex-shrink: 0;
+    }
+    .ios-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .ios-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--bg-secondary-fill);
+      transition: background-color 0.25s ease;
+      border-radius: 31px;
+    }
+    .ios-slider:before {
+      position: absolute;
+      content: "";
+      height: 27px;
+      width: 27px;
+      left: 2px;
+      bottom: 2px;
+      background-color: #FFFFFF;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+    }
+    input:checked + .ios-slider {
+      background-color: var(--green);
+    }
+    input:checked + .ios-slider:before {
+      transform: translateX(20px);
+    }
+
+    /* 微信浏览器提示条 */
+    .wx-banner {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--orange-tint);
+      color: var(--orange-text);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* 主体内容卡片（不透明高对比衬底，符合 Apple HIG） */
+    .surface-card {
+      background: var(--bg-card);
+      border-radius: 22px;
+      padding: 24px 20px;
+      box-shadow: var(--card-shadow);
+    }
+
+    .header-group {
+      text-align: center;
+      margin-bottom: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .car-icon-wrap {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 14px;
+      border-radius: 15px;
+      background: var(--accent-tint);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+    }
+
+    /* 实体质感车牌标牌 */
     .plate-badge {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      margin: 0 auto 12px; padding: 5px 14px; border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 0 auto 14px;
+      padding: 7px 18px;
+      border-radius: 11px;
       font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
-      font-size: 14px; font-weight: 700; letter-spacing: 0.08em;
-      background: rgba(0, 113, 227, 0.1);
-      border: 1px solid rgba(0, 113, 227, 0.28);
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+      background: var(--accent-tint);
+      border: 1.5px solid rgba(0, 122, 255, 0.32);
       color: var(--accent);
     }
     .plate-badge.ev-green {
-      background: rgba(48, 209, 88, 0.12);
-      border-color: rgba(48, 209, 88, 0.35);
-      color: #248a3d;
-    }
-    @media (prefers-color-scheme: dark) {
-      .plate-badge.ev-green { color: #30d158; }
+      background: var(--green-tint);
+      border-color: rgba(52, 199, 89, 0.38);
+      color: var(--green-text);
     }
     .plate-dot {
-      width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.75;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.65;
     }
 
-    .admin-card {
-      display: none;
-      background: var(--glass-bg);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-      border: 0.5px solid rgba(10, 132, 255, 0.35);
-      border-radius: 22px;
-      padding: 18px 20px;
-      box-shadow: var(--glass-shadow);
-      animation: fadeSlideIn 0.3s ease forwards;
-    }
-    .admin-header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 12px;
-    }
-    .admin-title {
-      font-size: 14px; font-weight: 700; color: var(--accent);
-      display: flex; align-items: center; gap: 6px;
-    }
-    .admin-actions { display: flex; gap: 10px; align-items: center; }
-    .admin-btn-link {
-      font-size: 12px; color: var(--accent); cursor: pointer; padding: 2px 4px;
-    }
-    .admin-close {
-      font-size: 12px; color: var(--text-secondary); cursor: pointer; padding: 2px 4px;
-    }
-    .admin-auth-row { display: flex; gap: 8px; }
-    .admin-auth-row input { margin-bottom: 0; padding: 10px 12px; font-size: 14px; }
-    .admin-auth-btn {
-      padding: 0 16px; border: none; border-radius: 12px;
-      background: var(--accent); color: #fff; font-size: 13.5px; font-weight: 600;
-      cursor: pointer; flex-shrink: 0;
-    }
-    .admin-body { display: none; flex-direction: column; gap: 14px; }
-    .admin-control-row {
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .admin-desc { font-size: 13.5px; font-weight: 600; }
-    .admin-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
-
-    .last-call-box {
-      background: var(--input-bg);
-      border: 0.5px solid var(--divider);
-      border-radius: 14px;
-      padding: 12px 14px;
-      font-size: 12.5px;
-      line-height: 1.6;
-    }
-    .last-call-header {
-      display: flex; justify-content: space-between; align-items: center;
-      font-weight: 600; color: var(--text-primary); margin-bottom: 6px;
-      padding-bottom: 6px; border-bottom: 0.5px solid var(--divider);
-    }
-    .last-call-row {
-      display: flex; justify-content: space-between; gap: 8px;
-      color: var(--text-secondary); margin-top: 3px;
-    }
-    .last-call-val {
-      color: var(--text-primary); font-weight: 500; text-align: right; word-break: break-all;
-    }
-    .nav-link {
-      display: inline-flex; align-items: center; gap: 4px;
-      margin-top: 8px; padding: 5px 10px; border-radius: 8px;
-      background: var(--metric-bg); color: var(--accent);
-      text-decoration: none; font-size: 12px; font-weight: 600;
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+      color: var(--text-primary);
     }
 
-    .ios-switch {
-      position: relative; display: inline-block; width: 50px; height: 30px; flex-shrink: 0;
+    .subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      max-width: 300px;
     }
-    .ios-switch input { opacity: 0; width: 0; height: 0; }
-    .ios-slider {
-      position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
-      background-color: rgba(120, 120, 128, 0.32); transition: .3s; border-radius: 30px;
-    }
-    .ios-slider:before {
-      position: absolute; content: ""; height: 26px; width: 26px; left: 2px; bottom: 2px;
-      background-color: white; transition: .3s cubic-bezier(0.22, 1, 0.36, 1);
-      border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-    }
-    input:checked + .ios-slider { background-color: #30d158; }
-    input:checked + .ios-slider:before { transform: translateX(20px); }
-
-    .wx-banner {
-      display: none; padding: 11px 14px; border-radius: 16px;
-      background: rgba(255, 159, 10, 0.12);
-      border: 0.5px solid rgba(255, 159, 10, 0.3);
-      color: #ff9f0a; font-size: 12.5px; line-height: 1.5;
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    }
-
-    .glass-card {
-      background: var(--glass-bg);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-      border: 0.5px solid var(--glass-border);
-      border-radius: 26px;
-      padding: 26px 22px;
-      box-shadow: var(--glass-shadow);
-    }
-
-    .header-group { text-align: center; margin-bottom: 22px; display: flex; flex-direction: column; align-items: center; }
-    .car-icon-wrap {
-      width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 16px;
-      background: linear-gradient(135deg, rgba(10, 132, 255, 0.15), rgba(94, 92, 230, 0.15));
-      border: 0.5px solid rgba(10, 132, 255, 0.25);
-      display: flex; align-items: center; justify-content: center;
-      color: var(--accent);
-    }
-    h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
-    .subtitle { font-size: 14px; color: var(--text-secondary); line-height: 1.45; }
 
     .paused-box {
-      display: none; text-align: center; padding: 18px 14px; border-radius: 18px;
-      background: rgba(255, 159, 10, 0.1); border: 0.5px solid rgba(255, 159, 10, 0.28);
-      color: #ff9f0a; font-size: 14px; line-height: 1.6;
+      display: none;
+      text-align: center;
+      padding: 18px 16px;
+      border-radius: 16px;
+      background: var(--orange-tint);
+      color: var(--orange-text);
+      font-size: 14px;
+      line-height: 1.6;
     }
 
+    /* 快捷留言胶囊（保证触控高度与无滚动遮挡） */
     .quick-tags {
-      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 4px;
-      scrollbar-width: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
     }
-    .quick-tags::-webkit-scrollbar { display: none; }
-    .tag-chip {
-      flex-shrink: 0; padding: 6px 12px; border-radius: 999px;
-      background: var(--input-bg); border: 0.5px solid var(--divider);
-      color: var(--text-secondary); font-size: 12.5px; font-weight: 500;
-      cursor: pointer; transition: all 0.2s ease;
-    }
-    .tag-chip:active { transform: scale(0.95); background: var(--accent); color: #fff; }
 
-    .input-wrap { position: relative; margin-bottom: 14px; }
-    input[type="text"], input[type="password"] {
-      width: 100%; padding: 14px 16px; border-radius: 14px;
-      border: 1px solid transparent; background: var(--input-bg);
-      color: var(--text-primary); font-size: 15px; outline: none;
-      transition: all 0.25s ease; -webkit-appearance: none;
+    .tag-chip {
+      min-height: 36px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: var(--bg-tertiary-fill);
+      border: 1px solid transparent;
+      color: var(--text-primary);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.14s ease, background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     }
-    input::placeholder { color: var(--text-secondary); opacity: 0.75; }
-    input:focus {
-      background: var(--input-focus-bg);
+    .tag-chip:active {
+      transform: scale(0.95);
+    }
+    .tag-chip.active {
+      background: var(--accent-tint);
       border-color: var(--accent);
-      box-shadow: 0 0 0 4px var(--accent-glow);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .input-wrap {
+      position: relative;
+      margin-bottom: 14px;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 15px;
+      border-radius: 13px;
+      border: 1px solid transparent;
+      background: var(--bg-tertiary-fill);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 16px; /* >= 16px 防止 iOS Safari 强制放大页面 */
+      outline: none;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+      -webkit-appearance: none;
+    }
+    input::placeholder {
+      color: var(--text-secondary);
+    }
+    input:focus {
+      background: var(--bg-card);
+      border-color: var(--accent);
     }
 
     #turnstileBox {
-      display: flex; justify-content: center; align-items: center;
-      margin-bottom: 14px; min-height: 0; overflow: hidden; border-radius: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 14px;
+      min-height: 0;
+      overflow: hidden;
+      border-radius: 12px;
     }
 
+    /* 主次操作按钮（严格 >= 50px 触控热区） */
     .primary-btn {
-      width: 100%; padding: 15px 20px; border: none; border-radius: 15px;
-      background: var(--accent); color: #fff;
-      font-size: 16px; font-weight: 600; letter-spacing: -0.01em;
-      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
-      box-shadow: 0 8px 20px -4px var(--accent-glow);
-      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      width: 100%;
+      min-height: 52px;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, opacity 0.15s ease;
     }
-    .primary-btn:hover { background: var(--accent-hover); }
-    .primary-btn:active { transform: scale(0.97); }
-    .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; transform: none; }
+    .primary-btn:active {
+      transform: scale(0.98);
+      background: var(--accent-active);
+    }
+    .primary-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      transform: none;
+    }
+
     .contact-phone-btn {
       margin-top: 12px;
-      background: var(--metric-bg);
+      background: var(--accent-tint);
       color: var(--accent);
-      border: 1px solid rgba(0, 113, 227, 0.22);
-      box-shadow: none;
     }
-    .contact-phone-btn:hover { background: rgba(0, 113, 227, 0.12); }
+    .contact-phone-btn:active {
+      background: var(--bg-secondary-fill);
+    }
     .contact-phone-btn.is-primary {
       background: var(--accent);
-      color: #fff;
-      border-color: transparent;
-      box-shadow: 0 8px 20px -4px var(--accent-glow);
+      color: #FFFFFF;
     }
-    .contact-phone-btn.is-primary:hover { background: var(--accent-hover); }
+    .contact-phone-btn.is-primary:active {
+      background: var(--accent-active);
+    }
 
+    /* 反馈状态条 */
     .status {
-      margin-top: 14px; padding: 12px 14px; border-radius: 14px;
-      font-size: 13.5px; line-height: 1.5; display: none;
-      animation: fadeSlideIn 0.3s ease forwards;
+      margin-top: 14px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.5;
+      display: none;
+      animation: fadeSlideIn 0.25s ease forwards;
     }
     .status.success {
-      display: flex; align-items: flex-start; gap: 8px;
-      background: rgba(48, 209, 88, 0.12); color: #28cd41;
-      border: 0.5px solid rgba(48, 209, 88, 0.3);
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      background: var(--green-tint);
+      color: var(--green-text);
     }
     .status.error {
-      display: flex; align-items: flex-start; gap: 8px;
-      background: rgba(255, 69, 58, 0.12); color: #ff453a;
-      border: 0.5px solid rgba(255, 69, 58, 0.3);
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      background: var(--red-tint);
+      color: var(--red);
     }
 
+    /* 实时追踪面板 */
     #mapSection {
-      display: none; padding: 18px;
-      animation: fadeSlideIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      display: none;
+      padding: 18px;
+      animation: fadeSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
+
     .telemetry-bar {
-      display: flex; justify-content: space-between; align-items: center;
-      background: var(--metric-bg); border: 0.5px solid var(--divider);
-      padding: 14px 16px; border-radius: 18px; margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-tertiary-fill);
+      padding: 14px 16px;
+      border-radius: 16px;
+      margin-bottom: 12px;
     }
+
     .telemetry-label {
-      font-size: 11.5px; font-weight: 500; color: var(--text-secondary);
-      text-transform: uppercase; letter-spacing: 0.04em;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
     }
+
     .dist-val {
-      font-size: 24px; font-weight: 700; letter-spacing: -0.03em;
-      color: var(--accent); margin: 2px 0; font-variant-numeric: tabular-nums;
-    }
-    .sub-metric { font-size: 12px; color: var(--text-secondary); }
-    .countdown-pill {
-      padding: 6px 11px; border-radius: 10px;
-      background: var(--glass-bg); border: 0.5px solid var(--divider);
-      font-size: 13px; font-weight: 600; color: var(--text-primary);
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+      margin: 2px 0;
       font-variant-numeric: tabular-nums;
     }
 
+    .sub-metric {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .countdown-pill {
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+    }
+
     .wx-loc-warn {
-      display: none; font-size: 12px; color: #ff9f0a;
-      background: rgba(255, 159, 10, 0.12); border: 0.5px solid rgba(255, 159, 10, 0.25);
-      padding: 9px 12px; border-radius: 12px; margin-bottom: 12px; line-height: 1.45;
+      display: none;
+      font-size: 13px;
+      color: var(--orange-text);
+      background: var(--orange-tint);
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      line-height: 1.45;
     }
 
     .map-frame {
-      position: relative; width: 100%; height: 295px;
-      border-radius: 18px; overflow: hidden;
+      position: relative;
+      width: 100%;
+      height: 290px;
+      border-radius: 16px;
+      overflow: hidden;
       background: var(--map-canvas-bg);
-      border: 0.5px solid var(--divider);
-      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.16);
+      border: 0.5px solid var(--separator);
     }
-    #map { width: 100%; height: 100%; z-index: 1; background: var(--map-canvas-bg); }
-    #map.vector-mode .leaflet-tile-pane { filter: var(--map-filter); }
-    #map.satellite-mode .leaflet-tile-pane { filter: contrast(106%) saturate(110%); }
-    .leaflet-control-attribution { display: none !important; }
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: var(--map-canvas-bg);
+    }
+    #map.vector-mode .leaflet-tile-pane {
+      filter: var(--map-filter);
+    }
+    #map.satellite-mode .leaflet-tile-pane {
+      filter: contrast(104%) saturate(108%);
+    }
+    .leaflet-control-attribution {
+      display: none !important;
+    }
 
     .map-layer-toggle {
-      position: absolute; top: 10px; right: 10px; z-index: 500;
-      padding: 6px 11px; border-radius: 10px;
-      background: rgba(15, 23, 42, 0.72);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      border: 0.5px solid rgba(255, 255, 255, 0.22);
-      color: #f5f5f7;
-      font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em;
-      cursor: pointer; user-select: none;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
-      transition: transform 0.15s ease, background 0.2s ease;
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 500;
+      min-height: 34px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--glass-material);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 0.5px solid var(--separator);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+      transition: transform 0.14s ease;
     }
-    .map-layer-toggle:active { transform: scale(0.94); }
+    .map-layer-toggle:active {
+      transform: scale(0.95);
+    }
 
     .cyber-route-line {
-      stroke-dasharray: 8, 8;
+      stroke-dasharray: 7, 7;
       animation: routeFlow 1.2s linear infinite;
-      filter: drop-shadow(0 0 5px rgba(10, 132, 255, 0.75));
     }
     @keyframes routeFlow {
-      to { stroke-dashoffset: -16; }
+      to { stroke-dashoffset: -14; }
     }
 
     .route-hud-badge {
-      display: inline-flex; align-items: center; justify-content: center;
-      padding: 4px 10px; border-radius: 999px;
-      background: rgba(12, 18, 30, 0.85);
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      border: 0.5px solid rgba(56, 189, 248, 0.55);
-      color: #38bdf8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent);
+      color: var(--accent);
       font-family: "SF Mono", ui-monospace, Menlo, monospace;
-      font-size: 11px; font-weight: 700; white-space: nowrap;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
       transform: translate(-50%, -50%);
     }
 
     .legend-bar {
-      display: flex; justify-content: center; gap: 18px;
-      margin-top: 12px; font-size: 12px; color: var(--text-secondary);
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--text-secondary);
     }
-    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
-    .dot-blue { width: 8px; height: 8px; border-radius: 50%; background: #0a84ff; }
-    .dot-red { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot-blue {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .dot-red {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+    }
 
-    .radar-marker { position: relative; width: 26px; height: 26px; }
+    .radar-marker {
+      position: relative;
+      width: 26px;
+      height: 26px;
+    }
     .radar-core {
-      position: absolute; top: 7px; left: 7px; width: 12px; height: 12px;
-      border-radius: 50%; border: 2.5px solid #fff;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.45); z-index: 2;
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      z-index: 2;
     }
     .radar-wave {
-      position: absolute; top: 0; left: 0; width: 26px; height: 26px;
-      border-radius: 50%; opacity: 0.65;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      opacity: 0.55;
       animation: radarPulse 2.2s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
     }
-    .radar-owner .radar-core { background: #ff3b30; }
-    .radar-owner .radar-wave { background: #ff3b30; }
-    .radar-user .radar-core { background: #0a84ff; }
-    .radar-user .radar-wave { background: #0a84ff; }
+    .radar-owner .radar-core,
+    .radar-owner .radar-wave {
+      background: var(--red);
+    }
+    .radar-user .radar-core,
+    .radar-user .radar-wave {
+      background: var(--accent);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .radar-wave,
+      .cyber-route-line {
+        animation: none;
+      }
+    }
 
     @keyframes radarPulse {
-      0% { transform: scale(0.5); opacity: 0.85; }
-      100% { transform: scale(2.5); opacity: 0; }
+      0% { transform: scale(0.5); opacity: 0.75; }
+      100% { transform: scale(2.4); opacity: 0; }
     }
     @keyframes fadeSlideIn {
-      from { opacity: 0; transform: translateY(10px); }
+      from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
     .footer-credit {
       text-align: center;
-      margin-top: 6px;
+      margin-top: auto;
+      padding-top: 12px;
       font-size: 12px;
-      color: var(--text-secondary);
-      opacity: 0.72;
+      color: var(--text-tertiary);
     }
     .footer-credit a {
       color: inherit;
       text-decoration: none;
-      border-bottom: 0.5px dashed currentColor;
-      transition: opacity 0.2s, color 0.2s;
-    }
-    .footer-credit a:hover {
-      opacity: 1;
-      color: var(--accent);
     }
   </style>
 </head>
 <body>
-  <div class="ambient-glow"></div>
-
   <div class="container">
-    <div class="pill-badge" id="statusPill" onclick="handleSecretTap()">
-      <span class="pill-dot" id="pillDot"></span>
-      <span id="pillText">实时直连车主终端</span>
-    </div>
+    <header class="top-bar">
+      <div class="pill-badge" id="statusPill" onclick="handleSecretTap()" role="button" tabindex="0">
+        <span class="pill-dot" id="pillDot"></span>
+        <span id="pillText">实时直连车主终端</span>
+      </div>
+    </header>
 
-    <div class="admin-card" id="adminCard">
+    <section class="admin-card" id="adminCard" aria-label="车主防骚扰控制台">
       <div class="admin-header">
-        <span class="admin-title">🛡️ 车主防骚扰控制台</span>
+        <span class="admin-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <span>车主防骚扰控制台</span>
+        </span>
         <div class="admin-actions">
           <span class="admin-btn-link" id="adminRefreshBtn" style="display:none;" onclick="unlockAdmin()">刷新记录</span>
           <span class="admin-close" onclick="closeAdmin()">收起</span>
@@ -928,7 +1285,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
 
       <div class="admin-auth-row" id="adminAuthRow">
         <input type="password" id="adminKeyInput" placeholder="输入静态管理密钥" />
-        <button class="admin-auth-btn" onclick="unlockAdmin()">验证进入</button>
+        <button type="button" class="admin-auth-btn" onclick="unlockAdmin()">验证</button>
       </div>
 
       <div class="admin-body" id="adminBody">
@@ -937,7 +1294,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
             <div class="admin-desc" id="adminSwitchLabel">允许扫码一键呼叫</div>
             <div class="admin-sub" id="adminSwitchSub">关闭后将拦截所有通知推送</div>
           </div>
-          <label class="ios-switch">
+          <label class="ios-switch" aria-label="切换呼叫接收状态">
             <input type="checkbox" id="notifyEnableSwitch" onchange="toggleNotifySwitch(this.checked)" />
             <span class="ios-slider"></span>
           </label>
@@ -945,21 +1302,21 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
 
         <div class="last-call-box" id="lastCallBox">
           <div class="last-call-header">
-            <span>📋 最近一次挪车呼叫</span>
-            <span id="lastCallAgo" style="font-size:11px;color:var(--text-secondary);">暂无记录</span>
+            <span>最近一次挪车呼叫</span>
+            <span id="lastCallAgo" style="font-size:12px;color:var(--text-secondary);">暂无记录</span>
           </div>
           <div id="lastCallContent" style="color:var(--text-secondary);">尚未收到过扫码呼叫记录</div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div id="wxBanner" class="wx-banner">
+    <div id="wxBanner" class="wx-banner" role="note">
       微信内浏览提示：点击呼叫后请允许「地理位置」授权。若未显示定位，可点击右上角 <b>···</b> 选择在默认浏览器中打开。
     </div>
 
-    <div class="glass-card">
+    <main class="surface-card">
       <div class="header-group">
-        <div class="car-icon-wrap">
+        <div class="car-icon-wrap" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/>
             <circle cx="7" cy="17" r="2"/>
@@ -972,42 +1329,45 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
         <p class="subtitle" id="mainSubtitle">点击下方按钮将立即穿透静音向车主发送强提醒</p>
       </div>
 
-      <div id="pausedBox" class="paused-box">
-        🔕 <b>车主当前已开启免打扰模式</b><br/>
+      <div id="pausedBox" class="paused-box" role="status">
+        <strong>车主当前已开启免打扰模式</strong><br/>
         车辆当前暂不接收呼叫。如有紧急情况，可拨打车主电话。
       </div>
 
       <div id="callerArea">
-        <div class="quick-tags">
-          <span class="tag-chip" onclick="fillNote('挡住出口了，麻烦挪一下')">挡住出口了</span>
-          <span class="tag-chip" onclick="fillNote('我要出车，请尽快过来')">我要出车</span>
-          <span class="tag-chip" onclick="fillNote('车位被占，请让一下')">车位被占</span>
-           <span class="tag-chip" onclick="fillNote('帽子叔叔来贴条了，快来挪车！！')">交警贴条</span>
+        <div class="quick-tags" role="group" aria-label="快捷留言选择">
+          <button type="button" class="tag-chip" onclick="fillNote(this, '挡住出口了，麻烦挪一下')">挡住出口了</button>
+          <button type="button" class="tag-chip" onclick="fillNote(this, '我要出车，请尽快过来')">我要出车</button>
+          <button type="button" class="tag-chip" onclick="fillNote(this, '车位被占，请让一下')">车位被占</button>
+          <button type="button" class="tag-chip" onclick="fillNote(this, '帽子叔叔来贴条了，快来挪车！！')">交警贴条</button>
         </div>
 
         <div class="input-wrap">
-          <input type="text" id="noteInput" placeholder="补充留言（可选）" maxlength="50" />
+          <input type="text" id="noteInput" placeholder="补充留言（可选，最多 50 字）" maxlength="50" />
         </div>
 
         <div id="turnstileBox"></div>
 
-        <button class="primary-btn" id="notifyBtn" onclick="sendNotify()">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" class="primary-btn" id="notifyBtn" onclick="sendNotify()">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
             <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
           </svg>
           <span id="btnText">一键呼叫车主挪车</span>
         </button>
 
-        <div id="statusBox" class="status"></div>
+        <div id="statusBox" class="status" role="status" aria-live="polite"></div>
       </div>
 
-      <button class="primary-btn contact-phone-btn" id="contactPhoneBtn" onclick="callOwner()" style="display:none;">
-        📞 拨打车主电话
+      <button type="button" class="primary-btn contact-phone-btn" id="contactPhoneBtn" onclick="callOwner()" style="display:none;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+        </svg>
+        <span>拨打车主电话</span>
       </button>
-    </div>
+    </main>
 
-    <div class="glass-card" id="mapSection">
+    <section class="surface-card" id="mapSection" aria-label="车主实时位置追踪">
       <div class="telemetry-bar" id="telemetryBar">
         <div>
           <div class="telemetry-label" id="telemetryTitle">车主距您直线距离</div>
@@ -1017,20 +1377,20 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
         <div class="countdown-pill" id="countdownText">10:00</div>
       </div>
 
-      <div id="wxLocWarn" class="wx-loc-warn"></div>
+      <div id="wxLocWarn" class="wx-loc-warn" role="alert"></div>
 
       <div id="mapContainerWrap">
         <div class="map-frame">
-          <button type="button" class="map-layer-toggle" id="layerToggleBtn" onclick="toggleMapLayer()">🛰️ 卫星实景</button>
+          <button type="button" class="map-layer-toggle" id="layerToggleBtn" onclick="toggleMapLayer()">卫星实景</button>
           <div id="map" class="vector-mode"></div>
         </div>
 
         <div class="legend-bar">
           <span class="legend-item"><span class="dot-blue"></span>您的位置</span>
-          <span class="legend-item"><span class="dot-red"></span>车主实时位置（10s刷新）</span>
+          <span class="legend-item"><span class="dot-red"></span>车主实时位置（10s 刷新）</span>
         </div>
       </div>
-    </div>
+    </section>
 
     <footer class="footer-credit">
       Powered by <a href="https://github.com/WildboarG/mvcar" target="_blank" rel="noopener">@WildboarG</a>
@@ -1166,7 +1526,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
         month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
       });
       const diffMin = Math.max(0, Math.floor((Date.now() - lastCall.time) / 60000));
-      agoEl.textContent = diffMin < 1 ? '刚刚' : (diffMin < 60 ? \`\${diffMin}分钟前\` : \`\${Math.floor(diffMin / 60)}小时前\`);
+      agoEl.textContent = diffMin < 1 ? '刚刚' : (diffMin < 60 ? \`\${diffMin} 分钟前\` : \`\${Math.floor(diffMin / 60)} 小时前\`);
 
       let locHtml = '<span style="color:var(--text-secondary);">扫码人未授权定位</span>';
       if (typeof lastCall.lat === 'number' && typeof lastCall.lng === 'number') {
@@ -1174,7 +1534,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
         const appleMapUrl = \`https://maps.apple.com/?daddr=\${gcj[0].toFixed(6)},\${gcj[1].toFixed(6)}&dirflg=w\`;
         locHtml = \`
           <div>\${lastCall.lat.toFixed(5)}, \${lastCall.lng.toFixed(5)}</div>
-          <a class="nav-link" href="\${appleMapUrl}" target="_blank" rel="noopener">📍 用 Apple 地图步行前往 ↗</a>
+          <a class="nav-link" href="\${appleMapUrl}" target="_blank" rel="noopener">用 Apple 地图步行前往 ↗</a>
         \`;
       }
 
@@ -1217,7 +1577,7 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
           localStorage.setItem('car_admin_key', data.adminKey);
           document.getElementById('adminAuthRow').style.display = 'none';
           document.getElementById('adminBody').style.display = 'flex';
-          document.getElementById('adminRefreshBtn').style.display = 'inline';
+          document.getElementById('adminRefreshBtn').style.display = 'inline-flex';
           applySystemState(data.paused);
           renderLastCall(data.lastCall);
         } else {
@@ -1259,11 +1619,11 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
           localStorage.setItem('car_admin_key', key);
           document.getElementById('adminAuthRow').style.display = 'none';
           document.getElementById('adminBody').style.display = 'flex';
-          document.getElementById('adminRefreshBtn').style.display = 'inline';
+          document.getElementById('adminRefreshBtn').style.display = 'inline-flex';
           applySystemState(data.paused);
           renderLastCall(data.lastCall);
           if (!data.hasKV) {
-            document.getElementById('adminSwitchSub').textContent = '⚠️ 未绑定 RATE_LIMIT_KV，无法保存状态';
+            document.getElementById('adminSwitchSub').textContent = '未绑定 RATE_LIMIT_KV，无法保存状态';
           }
         } else {
           alert(data.error || '密钥错误');
@@ -1303,11 +1663,20 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
       document.getElementById('wxBanner').style.display = 'block';
     }
 
-    function fillNote(text) {
+    function fillNote(el, text) {
+      document.querySelectorAll('.tag-chip').forEach((chip) => chip.classList.remove('active'));
+      if (el) el.classList.add('active');
       const input = document.getElementById('noteInput');
       input.value = text;
       input.focus();
     }
+
+    document.getElementById('noteInput').addEventListener('input', (e) => {
+      const val = e.target.value;
+      document.querySelectorAll('.tag-chip').forEach((chip) => {
+        chip.classList.toggle('active', chip.getAttribute('onclick')?.includes(val) && val.length > 0);
+      });
+    });
 
     function wgs84ToGcj02(lng, lat) {
       const a = 6378245.0, ee = 0.00669342162296594323;
@@ -1534,13 +1903,13 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
           syncCallerLocationToServer();
           startTracking();
         } else {
-          statusBox.innerHTML = \`<span>!</span><span>\${data.error || '发送失败'}</span>\`;
+          statusBox.innerHTML = \`<span>!</span><span>\${escapeHtml(data.error || '发送失败')}</span>\`;
           statusBox.className = 'status error';
           btn.disabled = false;
           btnText.textContent = '一键呼叫车主挪车';
         }
       } catch (e) {
-        statusBox.innerHTML = \`<span>!</span><span>网络请求异常：\${e.message}</span>\`;
+        statusBox.innerHTML = \`<span>!</span><span>网络请求异常：\${escapeHtml(e.message)}</span>\`;
         statusBox.className = 'status error';
         btn.disabled = false;
         btnText.textContent = '重新呼叫车主挪车';
@@ -1575,12 +1944,12 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
         map.removeLayer(vectorLayer);
         satelliteLayer.addTo(map);
         mapEl.className = 'satellite-mode';
-        btn.textContent = '🗺️ 标准路网';
+        btn.textContent = '标准路网';
       } else {
         map.removeLayer(satelliteLayer);
         vectorLayer.addTo(map);
         mapEl.className = 'vector-mode';
-        btn.textContent = '🛰️ 卫星实景';
+        btn.textContent = '卫星实景';
       }
     }
 
@@ -1652,9 +2021,9 @@ function renderHTML(initialPaused, siteKey, hasTraccar, carPlate, hasPhone) {
         const linePoints = [ownerCoords, userCoords];
         if (!connectLine) {
           connectLine = L.polyline(linePoints, {
-            color: '#38bdf8',
+            color: '#007AFF',
             weight: 3.2,
-            opacity: 0.9,
+            opacity: 0.85,
             className: 'cyber-route-line',
           }).addTo(map);
         } else {
